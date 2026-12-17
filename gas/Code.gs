@@ -13,6 +13,7 @@
  */
 
 const BOBA_CONFIG = {
+  SPREADSHEET_ID: '1IdOCKlSrY5WrIroUJWicLG2QyypbNyG0l_9qq3tZUAg',
   TZ: 'Asia/Pontianak',
   TOKEN_TTL_SECONDS: 43200, // 12 jam
   DEFAULT_PIN: '617100',
@@ -105,8 +106,12 @@ const INITIAL_MITRA = [
   ['PPL-06', 'Novi Anggraini', 'novi.ppl', '61710206', '06001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true]
 ];
 
+function getDbSpreadsheet() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(BOBA_CONFIG.SPREADSHEET_ID);
+}
+
 function setupInitialSheets() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getDbSpreadsheet();
 
   Object.keys(HEADERS).forEach((name) => {
     let sh = ss.getSheetByName(name);
@@ -243,7 +248,7 @@ function nowWib() {
 }
 
 function readObjects(sheetName) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const sh = getDbSpreadsheet().getSheetByName(sheetName);
   if (!sh || sh.getLastRow() <= 1) return [];
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(String);
@@ -419,7 +424,7 @@ function handleBatchAction(user, body) {
   const counterparty = String(body.pihak_terkait_nama || '').trim();
   const targetStatus = String(body.target_status || '').trim();
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getDbSpreadsheet();
   const statusSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.STATUS);
   const logSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.LOG);
 
@@ -631,7 +636,7 @@ function handleUpsertRutaBulk(user, body) {
   const rows = Array.isArray(body.rows) ? body.rows : [];
   if (rows.length === 0) return jsonOut({ ok: false, error: 'Data rumah tangga kosong.' });
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getDbSpreadsheet();
   const rutaSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.RUTA);
   const statusSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.STATUS);
   const replaceId = String(body.replace_id_ruta || '').trim();
@@ -765,7 +770,7 @@ function handleUpdatePegawai(user, body) {
   const currentAktif = found.aktif === true || String(found.aktif).toUpperCase() === 'TRUE';
   const nextAktif = p.aktif !== undefined ? (p.aktif === true || String(p.aktif).toUpperCase() === 'TRUE') : currentAktif;
 
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const sh = getDbSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
   const updated = [
     found.id_pegawai,
     p.nama || found.nama,
@@ -786,7 +791,7 @@ function handleUpsertMitra(user, body) {
   }
   const m = body.mitra || {};
   const list = readObjects(BOBA_CONFIG.SHEETS.MITRA);
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
+  const sh = getDbSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
   const targetId = String(m.id_mitra || m.id_pegawai || '').trim();
   const found = targetId ? list.find((item) => String(item.id_mitra || '').trim() === targetId) : null;
 
@@ -855,7 +860,7 @@ function handleUpsertMitraBulk(user, body) {
   const rows = Array.isArray(body.rows) ? body.rows : [];
   if (rows.length === 0) return jsonOut({ ok: false, error: 'Data CSV Mitra kosong.' });
 
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
+  const sh = getDbSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
   const existing = readObjects(BOBA_CONFIG.SHEETS.MITRA);
   const pegList = readObjects(BOBA_CONFIG.SHEETS.PEGAWAI);
   const usedUsers = {};
