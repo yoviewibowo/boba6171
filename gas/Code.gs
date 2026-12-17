@@ -30,7 +30,7 @@ const DOC_TYPES = ['BL-1', 'BL-2', 'BL-3', 'LK', 'S'];
 
 const HEADERS = {
   Master_Pegawai: ['id_pegawai', 'nama', 'username', 'tim', 'peran_boba', 'pin_akses', 'aktif'],
-  Master_Mitra: ['id_mitra', 'nama', 'username', 'sobat_id', 'tim', 'peran_boba', 'pin_akses', 'aktif'],
+  Master_Mitra: ['id_mitra', 'nama', 'username', 'sobat_id', 'kode_petugas', 'tim', 'peran_boba', 'pin_akses', 'aktif'],
   Master_Ruta: [
     'id_ruta', 'triwulan', 'tahun_kegiatan', 'kode_kec', 'nama_kec',
     'kode_desa', 'nama_desa', 'kode_sls', 'nama_sls', 'nks', 'nus',
@@ -89,14 +89,20 @@ const INITIAL_PEGAWAI = [
 ];
 
 const INITIAL_MITRA = [
-  ['MTR-01', 'Rendra Pratama', 'rendra.mitra', '61710101', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-02', 'Siti Rahmawati', 'siti.rahma', '61710102', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-03', 'Faisal Akbar', 'faisal.akbar', '61710103', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-04', 'Novianti Putri', 'novianti.putri', '61710104', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-05', 'Wahyu Hidayat', 'wahyu.hidayat', '61710105', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-06', 'Dina Marlina', 'dina.marlina', '61710106', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-07', 'Arif Budiman', 'arif.budiman', '61710107', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['MTR-08', 'Maya Kartika', 'maya.kartika', '61710108', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true]
+  ['MTR-01', 'Rendra Pratama', 'rendra.mitra', '61710101', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-02', 'Siti Rahmawati', 'siti.rahma', '61710102', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-03', 'Faisal Akbar', 'faisal.akbar', '61710103', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-04', 'Novianti Putri', 'novianti.putri', '61710104', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-05', 'Wahyu Hidayat', 'wahyu.hidayat', '61710105', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-06', 'Dina Marlina', 'dina.marlina', '61710106', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-07', 'Arif Budiman', 'arif.budiman', '61710107', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['MTR-08', 'Maya Kartika', 'maya.kartika', '61710108', '', 'MITRA PENGOLAHAN', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-01', 'Rizky Pratama', 'rizky.ppl', '61710201', '01001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-02', 'Sinta Maharani', 'sinta.ppl', '61710202', '02001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-03', 'Dian Saputra', 'dian.ppl', '61710203', '03001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-04', 'Mega Utami', 'mega.ppl', '61710204', '04001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-05', 'Andri Kusuma', 'andri.ppl', '61710205', '05001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true],
+  ['PPL-06', 'Novi Anggraini', 'novi.ppl', '61710206', '06001', 'MITRA PPL', 'PPL', BOBA_CONFIG.DEFAULT_PIN, true]
 ];
 
 function setupInitialSheets() {
@@ -122,13 +128,12 @@ function setupInitialSheets() {
   }
 
   const mitraSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
-  mitraSh.getRange('D:D').setNumberFormat('@');
-  mitraSh.getRange('G:G').setNumberFormat('@');
+  ['D:E', 'H:H'].forEach((col) => mitraSh.getRange(col).setNumberFormat('@'));
   if (mitraSh.getLastRow() <= 1) {
     const mitraRange = mitraSh.getRange(2, 1, INITIAL_MITRA.length, HEADERS.Master_Mitra.length);
     mitraRange.setNumberFormat('@');
     mitraRange.setValues(INITIAL_MITRA);
-    mitraSh.getRange(2, 8, INITIAL_MITRA.length, 1).setNumberFormat('0');
+    mitraSh.getRange(2, 9, INITIAL_MITRA.length, 1).setNumberFormat('0');
   }
 
   const rutaSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.RUTA);
@@ -219,6 +224,7 @@ function doPost(e) {
       if (action === 'upsertRutaBulk') return handleUpsertRutaBulk(user, body);
       if (action === 'updatePegawai') return handleUpdatePegawai(user, body);
       if (action === 'upsertMitra') return handleUpsertMitra(user, body);
+      if (action === 'upsertMitraBulk') return handleUpsertMitraBulk(user, body);
       return jsonOut({ ok: false, error: 'Action tidak dikenal: ' + action });
     } finally {
       lock.releaseLock();
@@ -283,6 +289,9 @@ function handleLogin(body) {
   if (!matched || String(matched.raw.pin_akses || '').trim() !== pin) {
     return jsonOut({ ok: false, error: 'Username/ID atau PIN tidak sesuai.' });
   }
+  if (matched.kategori === 'MITRA' && String(matched.raw.peran_boba || '').toUpperCase() === 'PPL') {
+    return jsonOut({ ok: false, error: 'Akun Mitra PPL tidak memerlukan login aplikasi; pencatatan batch dilakukan melalui PML dan Admin IPDS.' });
+  }
 
   const safeUser = matched.kategori === 'MITRA' ? sanitizeMitra(matched.raw) : sanitizePegawai(matched.raw);
   const token = Utilities.getUuid();
@@ -330,8 +339,9 @@ function sanitizeMitra(m) {
     nama: String(m.nama || ''),
     username: String(m.username || ''),
     sobat_id: String(m.sobat_id || ''),
+    kode_petugas: padText(m.kode_petugas, 5),
     kategori: 'MITRA',
-    tim: String(m.tim || 'MITRA PENGOLAHAN'),
+    tim: String(m.tim || (String(m.peran_boba) === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN')),
     peran_boba: String(m.peran_boba || 'PENGOLAH'),
     aktif: m.aktif === true || String(m.aktif).toUpperCase() === 'TRUE'
   };
@@ -783,19 +793,21 @@ function handleUpsertMitra(user, body) {
   if (found) {
     const currentAktif = found.aktif === true || String(found.aktif).toUpperCase() === 'TRUE';
     const nextAktif = m.aktif !== undefined ? (m.aktif === true || String(m.aktif).toUpperCase() === 'TRUE') : currentAktif;
+    const nextPeran = m.peran_boba || found.peran_boba || 'PENGOLAH';
     const updated = [
       found.id_mitra,
       m.nama || found.nama,
       m.username || found.username,
       m.sobat_id !== undefined ? String(m.sobat_id) : String(found.sobat_id || ''),
-      m.tim || found.tim || 'MITRA PENGOLAHAN',
-      m.peran_boba || found.peran_boba || 'PENGOLAH',
+      m.kode_petugas !== undefined ? padText(m.kode_petugas, 5) : padText(found.kode_petugas, 5),
+      m.tim || (nextPeran === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN'),
+      nextPeran,
       m.pin_akses ? String(m.pin_akses) : String(found.pin_akses || BOBA_CONFIG.DEFAULT_PIN),
       nextAktif
     ];
     sh.getRange(found._rowIndex, 1, 1, HEADERS.Master_Mitra.length).setValues([updated]);
-    sh.getRange(found._rowIndex, 4, 1, 1).setNumberFormat('@');
-    sh.getRange(found._rowIndex, 7, 1, 1).setNumberFormat('@');
+    sh.getRange(found._rowIndex, 4, 1, 2).setNumberFormat('@');
+    sh.getRange(found._rowIndex, 8, 1, 1).setNumberFormat('@');
     return jsonOut({ ok: true });
   }
 
@@ -809,25 +821,126 @@ function handleUpsertMitra(user, body) {
   if (dup) {
     return jsonOut({ ok: false, error: 'Username ' + username + ' sudah digunakan.' });
   }
+  const peranBoba = String(m.peran_boba || '').toUpperCase() === 'PPL' ? 'PPL' : 'PENGOLAH';
+  const prefix = peranBoba === 'PPL' ? 'PPL' : 'MTR';
   let maxNum = 0;
   list.forEach((x) => {
+    if (String(x.id_mitra || '').indexOf(prefix + '-') !== 0) return;
     const match = String(x.id_mitra || '').match(/(\d+)$/);
     if (match) maxNum = Math.max(maxNum, Number(match[1]));
   });
-  const newId = targetId || ('MTR-' + String(maxNum + 1).padStart(2, '0'));
+  const newId = targetId || (prefix + '-' + String(maxNum + 1).padStart(2, '0'));
   const nextRow = sh.getLastRow() + 1;
   const newValues = [
     newId,
     nama,
     username,
     String(m.sobat_id || '').trim(),
-    'MITRA PENGOLAHAN',
-    'PENGOLAH',
+    padText(m.kode_petugas, 5),
+    peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+    peranBoba,
     m.pin_akses ? String(m.pin_akses) : BOBA_CONFIG.DEFAULT_PIN,
     true
   ];
   sh.getRange(nextRow, 1, 1, HEADERS.Master_Mitra.length).setValues([newValues]);
-  sh.getRange(nextRow, 4, 1, 1).setNumberFormat('@');
-  sh.getRange(nextRow, 7, 1, 1).setNumberFormat('@');
+  sh.getRange(nextRow, 4, 1, 2).setNumberFormat('@');
+  sh.getRange(nextRow, 8, 1, 1).setNumberFormat('@');
   return jsonOut({ ok: true });
+}
+
+function handleUpsertMitraBulk(user, body) {
+  if (user.peran_boba !== 'ADMIN_IPDS') {
+    return jsonOut({ ok: false, error: 'Hanya Admin IPDS yang berhak mengimpor Mitra Statistik.' });
+  }
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (rows.length === 0) return jsonOut({ ok: false, error: 'Data CSV Mitra kosong.' });
+
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
+  const existing = readObjects(BOBA_CONFIG.SHEETS.MITRA);
+  const pegList = readObjects(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const usedUsers = {};
+  pegList.forEach((p) => { usedUsers[String(p.username || '').trim().toLowerCase()] = true; });
+  const byUser = {};
+  const byId = {};
+  existing.forEach((x) => {
+    const u = String(x.username || '').trim().toLowerCase();
+    byUser[u] = x;
+    byId[String(x.id_mitra || '').trim()] = x;
+    usedUsers[u] = true;
+  });
+
+  let maxMtr = 0;
+  let maxPpl = 0;
+  existing.forEach((x) => {
+    const id = String(x.id_mitra || '');
+    const m = id.match(/(\d+)$/);
+    if (!m) return;
+    if (id.indexOf('PPL-') === 0) maxPpl = Math.max(maxPpl, Number(m[1]));
+    else maxMtr = Math.max(maxMtr, Number(m[1]));
+  });
+
+  const newRows = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const nama = String(r.nama || '').trim();
+    const username = String(r.username || '').trim().toLowerCase();
+    if (!nama || !username) {
+      return jsonOut({ ok: false, error: 'Baris ke-' + (i + 1) + ': nama dan username wajib diisi.' });
+    }
+    const peranBoba = String(r.peran_boba || '').toUpperCase() === 'PPL' ? 'PPL' : 'PENGOLAH';
+    const found = (r.id_mitra && byId[String(r.id_mitra).trim()]) || byUser[username];
+    const aktifVal = r.aktif !== undefined ? (r.aktif === true || String(r.aktif).toUpperCase() === 'TRUE') : true;
+
+    if (found) {
+      const updated = [
+        found.id_mitra,
+        nama,
+        username,
+        r.sobat_id !== undefined ? String(r.sobat_id) : String(found.sobat_id || ''),
+        r.kode_petugas !== undefined ? padText(r.kode_petugas, 5) : padText(found.kode_petugas, 5),
+        peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+        peranBoba,
+        String(found.pin_akses || BOBA_CONFIG.DEFAULT_PIN),
+        aktifVal
+      ];
+      sh.getRange(found._rowIndex, 1, 1, HEADERS.Master_Mitra.length).setValues([updated]);
+      sh.getRange(found._rowIndex, 4, 1, 2).setNumberFormat('@');
+      sh.getRange(found._rowIndex, 8, 1, 1).setNumberFormat('@');
+    } else {
+      if (usedUsers[username]) {
+        return jsonOut({ ok: false, error: 'Username ' + username + ' sudah terdaftar.' });
+      }
+      usedUsers[username] = true;
+      let newId = String(r.id_mitra || '').trim();
+      if (!newId) {
+        if (peranBoba === 'PPL') {
+          maxPpl += 1;
+          newId = 'PPL-' + String(maxPpl).padStart(2, '0');
+        } else {
+          maxMtr += 1;
+          newId = 'MTR-' + String(maxMtr).padStart(2, '0');
+        }
+      }
+      newRows.push([
+        newId,
+        nama,
+        username,
+        String(r.sobat_id || '').trim(),
+        padText(r.kode_petugas, 5),
+        peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+        peranBoba,
+        BOBA_CONFIG.DEFAULT_PIN,
+        aktifVal
+      ]);
+    }
+  }
+
+  if (newRows.length > 0) {
+    const startRow = sh.getLastRow() + 1;
+    sh.getRange(startRow, 1, newRows.length, HEADERS.Master_Mitra.length).setValues(newRows);
+    sh.getRange(startRow, 4, newRows.length, 2).setNumberFormat('@');
+    sh.getRange(startRow, 8, newRows.length, 1).setNumberFormat('@');
+    sh.getRange(startRow, 9, newRows.length, 1).setNumberFormat('0');
+  }
+  return jsonOut({ ok: true, inserted: newRows.length });
 }

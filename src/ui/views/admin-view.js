@@ -7,7 +7,10 @@ export function renderAdminView(state) {
   const isAdmin = user?.peran_boba === ROLES.ADMIN_IPDS;
   const activeRutas = rutas.filter((r) => r.status_sampel === 'AKTIF');
   const visibleDesa = getDesaByKecamatan(adminKecFilter);
-  const activeMitraCount = mitra.filter((m) => m.aktif).length;
+  const mitraPengolah = mitra.filter((m) => m.peran_boba !== 'PPL');
+  const mitraPpl = mitra.filter((m) => m.peran_boba === 'PPL');
+  const activePengolahCount = mitraPengolah.filter((m) => m.aktif).length;
+  const activePplCount = mitraPpl.filter((m) => m.aktif).length;
 
   return `
     <section aria-labelledby="admin-title">
@@ -53,7 +56,7 @@ export function renderAdminView(state) {
             <ol style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
               <li>Buat Google Spreadsheet baru bernama <span class="mono">BOBA_6171_DB</span>, lalu buka <em>Extensions → Apps Script</em>.</li>
               <li>Salin seluruh isi berkas <span class="mono">gas/Code.gs</span> di repositori ke editor Apps Script.</li>
-              <li>Jalankan fungsi <span class="mono">setupInitialSheets</span> sekali untuk membuat 6 tab otomatis (termasuk <span class="mono">Master_Mitra</span>, rumus <span class="mono">Rekap_Triwulan</span>, 34 pegawai organik &amp; 8 mitra awal, PIN default <span class="mono">617100</span>).</li>
+              <li>Jalankan fungsi <span class="mono">setupInitialSheets</span> sekali untuk membuat 6 tab otomatis (termasuk <span class="mono">Master_Mitra</span> untuk Mitra Pengolahan &amp; PPL, rumus <span class="mono">Rekap_Triwulan</span>, 34 pegawai organik &amp; 14 mitra awal, PIN default <span class="mono">617100</span>).</li>
               <li>Klik <em>Deploy → New deployment → Web app</em> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>), lalu tempel URL <span class="mono">/exec</span> di atas.</li>
             </ol>
           </div>
@@ -61,17 +64,18 @@ export function renderAdminView(state) {
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">${iconSvg('doc', 17)} Impor CSV Sampel DSRTU &amp; Penggantian Sampel</h3>
-            <button type="button" class="btn btn-sm" data-action="download-template-csv">${iconSvg('download', 14)} Unduh Template CSV</button>
+            <h3 class="card-title">${iconSvg('doc', 17)} Impor CSV Sampel DSRTU, Alokasi PPL/PML &amp; Sampel Pengganti</h3>
+            <button type="button" class="btn btn-sm" data-action="download-template-csv">${iconSvg('download', 14)} Template CSV Sampel/Alokasi</button>
           </div>
 
           ${
             !isAdmin
-              ? '<div class="alert-box tone-neutral">Hanya akun berwenang <strong>Admin IPDS</strong> yang dapat mengimpor ruta atau mencatat penggantian sampel.</div>'
+              ? '<div class="alert-box tone-neutral">Hanya akun berwenang <strong>Admin IPDS</strong> yang dapat mengimpor ruta/alokasi atau mencatat penggantian sampel.</div>'
               : `
                 <div class="field" style="margin-bottom:14px;">
-                  <label for="csv-import-input">Unggah CSV Daftar Sampel Rumah Tangga (mendukung pemisah koma maupun titik koma Excel Indonesia)</label>
+                  <label for="csv-import-input">Unggah CSV Sampel &amp; Alokasi Petugas (<span class="mono">pml_nama</span>, <span class="mono">ppl_nama</span>, <span class="mono">kode_petugas</span>)</label>
                   <input id="csv-import-input" type="file" accept=".csv,text/csv" />
+                  <small style="color:var(--text-muted);">Dari Excel, pilih <em>Save As → CSV (UTF-8 / Comma delimited)</em> (mendukung pemisah <code>,</code> maupun <code>;</code>), atau sunting langsung sheet <span class="mono">Master_Ruta</span> di Google Spreadsheet. Mengunggah ulang ruta yang sudah ada akan memperbarui alokasi PPL/PML tanpa menghapus progres dokumen.</small>
                 </div>
 
                 <form id="replace-sample-form" style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px;">
@@ -167,81 +171,163 @@ export function renderAdminView(state) {
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
           <div>
-            <h3 class="card-title">${iconSvg('users', 17)} Daftar Petugas Pengolahan — Mitra Statistik (${activeMitraCount} Aktif · ${mitra.length} Total)</h3>
-            <p class="section-sub">Terpisah dari pegawai organik; digunakan pada serah terima dokumen ke Petugas Pengolahan dan akses selesai entri.</p>
+            <h3 class="card-title">${iconSvg('users', 17)} Daftar Mitra Statistik — Petugas Pengolahan &amp; PPL (${activePengolahCount} Pengolah · ${activePplCount} PPL)</h3>
+            <p class="section-sub">Terpisah dari pegawai organik BPS Kota Pontianak. Dapat ditambah satuan, diimpor massal via CSV dari Excel, atau disunting langsung di sheet <span class="mono">Master_Mitra</span>.</p>
           </div>
-          <span class="badge tone-warning"><span class="pearl-dot pearl-warning" aria-hidden="true"></span> Mitra Pengolahan</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-sm" data-action="download-mitra-template-csv">${iconSvg('download', 14)} Template CSV Mitra</button>
+            <span class="badge tone-warning"><span class="pearl-dot pearl-warning" aria-hidden="true"></span> ${mitra.length} Total Mitra</span>
+          </div>
         </div>
 
         ${
           isAdmin
             ? `
-              <form id="add-mitra-form" class="toolbar" style="background:var(--bg-subtle);margin-bottom:14px;">
-                <div class="toolbar-fields" style="grid-template-columns:minmax(180px,1.2fr) minmax(150px,1fr) minmax(120px,0.8fr) auto;">
-                  <div class="field">
-                    <label for="mitra-nama">Nama Lengkap Mitra</label>
-                    <input id="mitra-nama" name="nama" type="text" required placeholder="Contoh: Andi Gunawan" />
+              <div class="toolbar" style="background:var(--bg-subtle);margin-bottom:14px;">
+                <form id="add-mitra-form" style="width:100%;">
+                  <div class="mitra-form-fields">
+                    <div class="field">
+                      <label for="mitra-peran">Peran Mitra</label>
+                      <select id="mitra-peran" name="peran_boba">
+                        <option value="PENGOLAH">Petugas Pengolahan</option>
+                        <option value="PPL">PPL (Lapangan)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="mitra-nama">Nama Lengkap Mitra</label>
+                      <input id="mitra-nama" name="nama" type="text" required placeholder="Contoh: Andi Gunawan" />
+                    </div>
+                    <div class="field">
+                      <label for="mitra-username">Username / ID Unik</label>
+                      <input id="mitra-username" name="username" type="text" required placeholder="Contoh: andi.mitra" />
+                    </div>
+                    <div class="field">
+                      <label for="mitra-sobat">ID Sobat (Opsional)</label>
+                      <input id="mitra-sobat" name="sobat_id" type="text" placeholder="61710109" />
+                    </div>
+                    <div class="field">
+                      <label for="mitra-kode">Kode PPL (Opsional)</label>
+                      <input id="mitra-kode" name="kode_petugas" type="text" placeholder="01002" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">+ Tambah</button>
                   </div>
-                  <div class="field">
-                    <label for="mitra-username">Username Login / Batch</label>
-                    <input id="mitra-username" name="username" type="text" required placeholder="Contoh: andi.mitra" />
+                </form>
+                <div class="toolbar-toggles">
+                  <div class="field" style="flex:1;min-width:260px;">
+                    <label for="mitra-csv-input">Impor Massal Daftar Mitra (Pengolah &amp; PPL) dari File CSV Excel</label>
+                    <input id="mitra-csv-input" type="file" accept=".csv,text/csv" />
                   </div>
-                  <div class="field">
-                    <label for="mitra-sobat">ID Sobat (Opsional)</label>
-                    <input id="mitra-sobat" name="sobat_id" type="text" placeholder="Contoh: 61710109" />
-                  </div>
-                  <button type="submit" class="btn btn-primary">+ Tambah Mitra</button>
                 </div>
-              </form>
+              </div>
             `
             : ''
         }
 
-        <div class="table-wrap table-compact">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Nama Mitra Statistik</th>
-                <th>Username</th>
-                <th>ID Sobat</th>
-                <th>Status</th>
-                ${isAdmin ? '<th>Aksi</th>' : ''}
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                mitra.length === 0
-                  ? `<tr><td colspan="${isAdmin ? 6 : 5}" class="empty-state">Belum ada daftar Mitra Statistik Pengolahan.</td></tr>`
-                  : mitra
-                      .map(
-                        (m) => `
-                        <tr>
-                          <td class="mono">${escapeHtml(m.id_mitra)}</td>
-                          <td><strong>${escapeHtml(m.nama)}</strong></td>
-                          <td class="mono">${escapeHtml(m.username)}</td>
-                          <td class="mono">${escapeHtml(m.sobat_id || '-')}</td>
-                          <td>
-                            <span class="badge ${m.aktif ? 'tone-success' : 'tone-neutral'}">
-                              <span class="pearl-dot ${m.aktif ? 'pearl-success' : 'pearl-neutral'}" aria-hidden="true"></span>
-                              ${m.aktif ? 'Aktif' : 'Nonaktif'}
-                            </span>
-                          </td>
-                          ${
-                            isAdmin
-                              ? `<td>
-                                  <button type="button" class="btn btn-sm" data-toggle-mitra="${escapeHtml(m.id_mitra)}">
-                                    ${m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                                  </button>
-                                </td>`
-                              : ''
-                          }
-                        </tr>`
-                      )
-                      .join('')
-              }
-            </tbody>
-          </table>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div>
+            <h4 style="margin:0 0 8px;font-size:0.86rem;color:var(--boba-espresso);">Petugas Pengolahan (${activePengolahCount}/${mitraPengolah.length} Aktif)</h4>
+            <div class="table-wrap table-compact">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Nama Mitra</th>
+                    <th>Username / Sobat</th>
+                    <th>Status</th>
+                    ${isAdmin ? '<th>Aksi</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${
+                    mitraPengolah.length === 0
+                      ? `<tr><td colspan="${isAdmin ? 5 : 4}" class="empty-state">Belum ada Mitra Pengolahan.</td></tr>`
+                      : mitraPengolah
+                          .map(
+                            (m) => `
+                            <tr>
+                              <td class="mono">${escapeHtml(m.id_mitra)}</td>
+                              <td><strong>${escapeHtml(m.nama)}</strong></td>
+                              <td>
+                                <div class="mono" style="font-size:0.78rem;">${escapeHtml(m.username)}</div>
+                                ${m.sobat_id ? `<div class="mono" style="font-size:0.71rem;color:var(--text-muted);">Sobat: ${escapeHtml(m.sobat_id)}</div>` : ''}
+                              </td>
+                              <td>
+                                <span class="badge ${m.aktif ? 'tone-success' : 'tone-neutral'}">
+                                  <span class="pearl-dot ${m.aktif ? 'pearl-success' : 'pearl-neutral'}" aria-hidden="true"></span>
+                                  ${m.aktif ? 'Aktif' : 'Nonaktif'}
+                                </span>
+                              </td>
+                              ${
+                                isAdmin
+                                  ? `<td>
+                                      <button type="button" class="btn btn-sm" data-toggle-mitra="${escapeHtml(m.id_mitra)}">
+                                        ${m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                                      </button>
+                                    </td>`
+                                  : ''
+                              }
+                            </tr>`
+                          )
+                          .join('')
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h4 style="margin:0 0 8px;font-size:0.86rem;color:var(--boba-espresso);">PPL / Petugas Pendataan Lapangan (${activePplCount}/${mitraPpl.length} Aktif)</h4>
+            <div class="table-wrap table-compact">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID / Kode</th>
+                    <th>Nama PPL</th>
+                    <th>ID Sobat</th>
+                    <th>Status</th>
+                    ${isAdmin ? '<th>Aksi</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${
+                    mitraPpl.length === 0
+                      ? `<tr><td colspan="${isAdmin ? 5 : 4}" class="empty-state">Belum ada Mitra PPL.</td></tr>`
+                      : mitraPpl
+                          .map(
+                            (m) => `
+                            <tr>
+                              <td>
+                                <div class="mono"><strong>${escapeHtml(m.id_mitra)}</strong></div>
+                                ${m.kode_petugas ? `<div class="mono" style="font-size:0.71rem;color:var(--text-muted);">${escapeHtml(m.kode_petugas)}</div>` : ''}
+                              </td>
+                              <td>
+                                <strong>${escapeHtml(m.nama)}</strong>
+                                <div class="mono" style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(m.username)}</div>
+                              </td>
+                              <td class="mono">${escapeHtml(m.sobat_id || '-')}</td>
+                              <td>
+                                <span class="badge ${m.aktif ? 'tone-info' : 'tone-neutral'}">
+                                  <span class="pearl-dot ${m.aktif ? 'pearl-info' : 'pearl-neutral'}" aria-hidden="true"></span>
+                                  ${m.aktif ? 'Aktif' : 'Nonaktif'}
+                                </span>
+                              </td>
+                              ${
+                                isAdmin
+                                  ? `<td>
+                                      <button type="button" class="btn btn-sm" data-toggle-mitra="${escapeHtml(m.id_mitra)}">
+                                        ${m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                                      </button>
+                                    </td>`
+                                  : ''
+                              }
+                            </tr>`
+                          )
+                          .join('')
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 

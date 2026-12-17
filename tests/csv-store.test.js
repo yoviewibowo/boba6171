@@ -1,5 +1,5 @@
 import { escapeHtml, formatWibTimestamp, generateBatchCode, padNus } from '../src/utils/format.js';
-import { parseRutaCsv, exportStatusCsv, exportLogsCsv, generateTemplateCsv } from '../src/utils/csv.js';
+import { parseRutaCsv, parseMitraCsv, exportStatusCsv, exportLogsCsv, generateTemplateCsv, generateMitraTemplateCsv } from '../src/utils/csv.js';
 import { createDemoDataset } from '../src/data/seed-demo.js';
 
 const { test, assert } = window;
@@ -62,11 +62,11 @@ test('Task3: exportStatusCsv & exportLogsCsv escape commas and neutralize Excel 
 import { DemoStore, GasApiClient, createApiClient } from '../src/services/api-client.js';
 
 test('Task4: DemoStore persists mutations in localStorage and resetDemo restores baseline', async () => {
-  localStorage.removeItem('boba6171_demo_db_v3');
+  localStorage.removeItem('boba6171_demo_db_v4');
   const store1 = new DemoStore();
   const boot1 = await store1.bootstrap('ALL');
   assert.equal(boot1.pegawai.length, 34);
-  assert.equal(boot1.mitra.length, 8);
+  assert.equal(boot1.mitra.length, 14);
 
   const actor = boot1.pegawai.find((p) => p.peran_boba === 'ADMIN_IPDS');
   const res = await store1.batchAction({
@@ -183,13 +183,23 @@ test('Mitra: DemoStore upsertMitra adds new Mitra Statistik and toggles aktif st
   const store = new DemoStore();
   await store.resetDemo();
   const added = await store.upsertMitra({
-    mitra: { nama: 'Andi Gunawan', username: 'andi.mitra', sobat_id: '61710199' }
+    mitra: { nama: 'Andi Gunawan', username: 'andi.mitra', sobat_id: '61710199', peran_boba: 'PENGOLAH' }
   });
   assert.equal(added.ok, true);
-  assert.equal(added.mitra.length, 9);
+  assert.equal(added.mitra.length, 15);
   const newMitra = added.mitra.find((m) => m.username === 'andi.mitra');
   assert.ok(newMitra && newMitra.id_mitra.startsWith('MTR-'));
   assert.equal(newMitra.aktif, true);
+
+  const tplMitra = generateMitraTemplateCsv();
+  assert.ok(tplMitra.includes('nama,peran_boba,username'));
+  const parsedMitra = parseMitraCsv('\uFEFFnama;peran_boba;sobat_id;kode_petugas\nSari Dewi;PPL;61710299;1009\n');
+  assert.equal(parsedMitra.ok, true);
+  assert.equal(parsedMitra.rows[0].peran_boba, 'PPL');
+  assert.equal(parsedMitra.rows[0].kode_petugas, '01009');
+  const bulkMitra = await store.upsertMitraBulk({ rows: parsedMitra.rows });
+  assert.equal(bulkMitra.ok, true);
+  assert.ok(bulkMitra.mitra.some((m) => m.nama === 'Sari Dewi' && m.id_mitra.startsWith('PPL-')));
 
   let dupErr = null;
   try {

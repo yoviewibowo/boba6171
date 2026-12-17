@@ -71,7 +71,7 @@ export function renderWorkbenchView(state) {
   const isHandover = selectedAksi === ACTIONS.SERAH_PENGOLAH;
   const isReturn = selectedAksi === ACTIONS.RETUR_PML;
 
-  const activeMitra = (state.mitra || []).filter((m) => m.aktif);
+  const activeMitra = (state.mitra || []).filter((m) => m.aktif && m.peran_boba === ROLES.PENGOLAH);
   const orgCounterpartyList = isReceive || isReturn
     ? pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PML || p.peran_boba === ROLES.ADMIN_IPDS))
     : pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));

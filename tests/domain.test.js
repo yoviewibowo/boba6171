@@ -196,6 +196,7 @@ test('Task2: replaceSampel preserves 10 active target denominator and analytics 
   const bd = computeBreakdowns(ds.rutas, ds.docs, 1);
   assert.ok(bd.byKecamatan.length >= 3);
   assert.ok(bd.byPml.length >= 3);
+  assert.ok(bd.byPpl.length >= 3, 'computeBreakdowns must aggregate progress by PPL');
 
   const repRes = replaceSampel({
     rutas: ds.rutas,

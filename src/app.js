@@ -3,7 +3,7 @@ import { ACTIONS, DOC_TYPES, DOC_STATUSES, ROLES } from './constants.js';
 import { validateTransition } from './domain/state-machine.js';
 import { detectAnomalies } from './domain/analytics.js';
 import { createApiClient } from './services/api-client.js';
-import { exportLogsCsv, exportStatusCsv, generateTemplateCsv, parseRutaCsv } from './utils/csv.js';
+import { exportLogsCsv, exportStatusCsv, generateMitraTemplateCsv, generateTemplateCsv, parseMitraCsv, parseRutaCsv } from './utils/csv.js';
 import { escapeHtml, padNus } from './utils/format.js';
 import { renderDocDrawer, renderFooter, renderHeader, renderLoginGate, renderPrintReceiptModal } from './ui/components.js';
 import { renderDashboardView } from './ui/views/dashboard-view.js';
@@ -161,7 +161,7 @@ async function loadData() {
     state.rutas = res.rutas || [];
     state.docs = res.docs || [];
     state.logs = res.logs || [];
-    const allDemoAccounts = [...state.pegawai, ...state.mitra];
+    const allDemoAccounts = [...state.pegawai, ...state.mitra.filter((m) => m.peran_boba !== 'PPL')];
     state.user =
       allDemoAccounts.find((p) => p.id_pegawai === state.demoUserId) ||
       state.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS) ||
@@ -470,8 +470,11 @@ appEl.addEventListener('click', async (e) => {
     downloadTextFile(`boba6171_log_audit_tw${state.triwulan}.csv`, csv);
     showToast('CSV Log Audit berhasil diunduh.', 'success');
   } else if (act === 'download-template-csv') {
-    downloadTextFile('template_sampel_boba6171.csv', generateTemplateCsv());
-    showToast('Template CSV sampel berhasil diunduh.', 'success');
+    downloadTextFile('template_sampel_alokasi_boba6171.csv', generateTemplateCsv());
+    showToast('Template CSV sampel & alokasi berhasil diunduh.', 'success');
+  } else if (act === 'download-mitra-template-csv') {
+    downloadTextFile('template_mitra_pengolah_ppl_boba6171.csv', generateMitraTemplateCsv());
+    showToast('Template CSV Mitra (Pengolah & PPL) berhasil diunduh.', 'success');
   } else if (act === 'switch-to-demo') {
     state.mode = 'demo';
     state.token = '';
@@ -520,7 +523,7 @@ appEl.addEventListener('click', async (e) => {
 appEl.addEventListener('change', async (e) => {
   if (e.target.id === 'demo-user-select') {
     state.demoUserId = e.target.value;
-    const allDemoAccounts = [...state.pegawai, ...state.mitra];
+    const allDemoAccounts = [...state.pegawai, ...state.mitra.filter((m) => m.peran_boba !== 'PPL')];
     state.user = allDemoAccounts.find((p) => p.id_pegawai === state.demoUserId) || state.user;
     savePrefs({ ...loadPrefs(), demoUserId: state.demoUserId });
     render();
@@ -581,6 +584,32 @@ appEl.addEventListener('change', async (e) => {
   if (e.target.matches('[data-log-filter]')) {
     state.logFilters[e.target.dataset.logFilter] = e.target.value;
     render();
+    return;
+  }
+
+  if (e.target.id === 'mitra-csv-input') {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseMitraCsv(text);
+      if (!parsed.ok) {
+        showToast(parsed.errors[0] || 'Format CSV Mitra tidak valid.', 'error');
+        return;
+      }
+      const res = await getClient().upsertMitraBulk({ token: state.token, rows: parsed.rows });
+      if (state.mode === 'demo') {
+        state.mitra = res.mitra;
+      } else {
+        await loadData();
+      }
+      showToast(`Berhasil mengimpor ${parsed.rows.length} Mitra Statistik.`, 'success');
+      render();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      e.target.value = '';
+    }
     return;
   }
 
@@ -717,13 +746,15 @@ appEl.addEventListener('submit', async (e) => {
 
   if (e.target.id === 'add-mitra-form') {
     const fd = new FormData(e.target);
+    const peran_boba = String(fd.get('peran_boba') || 'PENGOLAH');
     const nama = String(fd.get('nama') || '').trim();
     const username = String(fd.get('username') || '').trim().toLowerCase();
     const sobat_id = String(fd.get('sobat_id') || '').trim();
+    const kode_petugas = String(fd.get('kode_petugas') || '').trim();
     try {
       const res = await getClient().upsertMitra({
         token: state.token,
-        mitra: { nama, username, sobat_id, aktif: true }
+        mitra: { nama, username, sobat_id, kode_petugas, peran_boba, aktif: true }
       });
       if (state.mode === 'demo') {
         state.mitra = res.mitra;

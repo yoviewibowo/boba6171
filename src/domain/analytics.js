@@ -145,6 +145,7 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
 
   const kecMap = new Map();
   const pmlMap = new Map();
+  const pplMap = new Map();
   const pengolahMap = new Map();
 
   for (const r of activeRutas) {
@@ -160,6 +161,18 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
       pmlMap.set(pmlKey, { nama: pmlKey, rutaCount: 0, ...createEmptyCounts() });
     }
     pmlMap.get(pmlKey).rutaCount++;
+
+    const pplKey = r.ppl_nama || 'Belum Diisi';
+    if (!pplMap.has(pplKey)) {
+      pplMap.set(pplKey, {
+        nama: pplKey,
+        kode_petugas: r.kode_petugas ? String(r.kode_petugas).padStart(5, '0') : '',
+        pml_nama: r.pml_nama || '',
+        rutaCount: 0,
+        ...createEmptyCounts()
+      });
+    }
+    pplMap.get(pplKey).rutaCount++;
   }
 
   for (const d of activeDocs) {
@@ -170,6 +183,9 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
 
     const pmlKey = r.pml_nama || 'Belum Diisi';
     addDocToCounter(pmlMap.get(pmlKey), d);
+
+    const pplKey = r.ppl_nama || 'Belum Diisi';
+    addDocToCounter(pplMap.get(pplKey), d);
 
     if (d.pengolah_nama) {
       if (!pengolahMap.has(d.pengolah_nama)) {
@@ -191,7 +207,8 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
 
   const byKecamatan = Array.from(kecMap.values()).sort((a, b) => a.kode_kec.localeCompare(b.kode_kec));
   const byPml = Array.from(pmlMap.values()).sort((a, b) => b.receivedOrBeyond - a.receivedOrBeyond);
+  const byPpl = Array.from(pplMap.values()).sort((a, b) => b.receivedOrBeyond - a.receivedOrBeyond || a.nama.localeCompare(b.nama));
   const byPengolah = Array.from(pengolahMap.values()).sort((a, b) => b.assigned - a.assigned);
 
-  return { byKecamatan, byPml, byPengolah };
+  return { byKecamatan, byPml, byPpl, byPengolah };
 }

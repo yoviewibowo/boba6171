@@ -31,10 +31,13 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
     { id: 'admin', label: 'Master & Integrasi', icon: 'admin' }
   ];
 
+  const mitraPengolahList = mitraList.filter((m) => m.peran_boba === ROLES.PENGOLAH);
+
   const userControlHtml =
     mode === 'demo'
       ? `
-        <div class="user-box">
+        <div class="user-box" title="Pemilih cepat ini hanya tampil di Mode Demo Lokal. Pada Mode Live, pengguna masuk melalui layar Login PIN.">
+          <span class="demo-user-tag">Demo:</span>
           <label for="demo-user-select" class="sr-only" style="position:absolute;left:-9999px;">Pilih User Demo</label>
           <select id="demo-user-select" aria-label="Ganti akun simulasi Demo" title="${escapeHtml(user?.nama || '')}">
             <optgroup label="Pegawai Organik BPS 6171 (${pegawaiList.length})">
@@ -46,9 +49,9 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
                 .join('')}
             </optgroup>
             ${
-              mitraList.length > 0
-                ? `<optgroup label="Mitra Statistik — Pengolah (${mitraList.length})">
-                    ${mitraList
+              mitraPengolahList.length > 0
+                ? `<optgroup label="Mitra Statistik — Pengolah (${mitraPengolahList.length})">
+                    ${mitraPengolahList
                       .map(
                         (m) =>
                           `<option value="${escapeHtml(m.id_mitra)}" ${m.id_mitra === user?.id_pegawai ? 'selected' : ''}>${escapeHtml(m.nama)}</option>`
@@ -211,7 +214,7 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai = [], allMitra = [
     .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === ruta.pml_nama ? 'selected' : ''}>${escapeHtml(p.nama)}</option>`)
     .join('');
 
-  const activeMitra = allMitra.filter((m) => m.aktif);
+  const activeMitra = allMitra.filter((m) => m.aktif && m.peran_boba === ROLES.PENGOLAH);
   const activeOrgPengolah = allPegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));
   const selectedPengolah = doc.pengolah_nama || activeMitra[0]?.nama || activeOrgPengolah[0]?.nama || '';
   const pengolahOptions = `

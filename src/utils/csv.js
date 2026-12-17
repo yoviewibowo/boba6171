@@ -184,3 +184,71 @@ export function generateTemplateCsv() {
   ];
   return toCsv(headers, [sample]);
 }
+
+function slugUsername(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 28);
+}
+
+export function parseMitraCsv(csvText) {
+  const matrix = splitCsvLines(csvText);
+  if (matrix.length < 2) {
+    return { ok: false, rows: [], errors: ['File CSV mitra kosong atau tidak memiliki baris data.'] };
+  }
+
+  const headers = matrix[0].map((h) => h.trim().toLowerCase());
+  if (!headers.includes('nama')) {
+    return { ok: false, rows: [], errors: ['Kolom wajib "nama" tidak ditemukan pada CSV Mitra.'] };
+  }
+
+  const rows = [];
+  const errors = [];
+
+  for (let i = 1; i < matrix.length; i++) {
+    const line = matrix[i];
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = (line[idx] ?? '').trim();
+    });
+
+    const nama = obj.nama;
+    if (!nama) {
+      errors.push(`Baris ${i + 1}: nama mitra wajib diisi.`);
+      continue;
+    }
+
+    const rawPeran = String(obj.peran_boba || obj.peran || obj.kategori || '').trim().toUpperCase();
+    const peranBoba = rawPeran === 'PPL' || rawPeran === 'MITRA PPL' ? 'PPL' : 'PENGOLAH';
+    const kodePetugas = obj.kode_petugas ? padCode(obj.kode_petugas, 5) : '';
+    const username = (obj.username || slugUsername(nama) || `mitra.${i}`).toLowerCase();
+    const aktif = obj.aktif === '' || obj.aktif === undefined
+      ? true
+      : ['TRUE', '1', 'YA', 'AKTIF'].includes(String(obj.aktif).trim().toUpperCase());
+
+    rows.push({
+      id_mitra: obj.id_mitra || '',
+      nama,
+      username,
+      sobat_id: obj.sobat_id || '',
+      kode_petugas: kodePetugas,
+      kategori: 'MITRA',
+      tim: peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+      peran_boba: peranBoba,
+      aktif
+    });
+  }
+
+  return { ok: errors.length === 0, rows, errors };
+}
+
+export function generateMitraTemplateCsv() {
+  const headers = ['nama', 'peran_boba', 'username', 'sobat_id', 'kode_petugas', 'aktif'];
+  const sampleRows = [
+    ['Andi Gunawan', 'PENGOLAH', 'andi.mitra', '61710109', '', 'TRUE'],
+    ['Sari Dewi', 'PPL', 'sari.ppl', '61710207', '01002', 'TRUE']
+  ];
+  return toCsv(headers, sampleRows);
+}

@@ -3,7 +3,7 @@ import { ROLES } from '../constants.js';
 import { applyBatchMutation, createInitialDocsForRuta, replaceSampel } from '../domain/state-machine.js';
 import { formatWibTimestamp, generateBatchCode } from '../utils/format.js';
 
-const DEMO_STORAGE_KEY = 'boba6171_demo_db_v3';
+const DEMO_STORAGE_KEY = 'boba6171_demo_db_v4';
 
 export class DemoStore {
   constructor() {
@@ -185,25 +185,90 @@ export class DemoStore {
       throw new Error(`Username "${username}" sudah digunakan.`);
     }
 
+    const peranBoba = mitra?.peran_boba === 'PPL' ? 'PPL' : ROLES.PENGOLAH;
+    const prefix = peranBoba === 'PPL' ? 'PPL' : 'MTR';
     const maxNum = existingList.reduce((max, m) => {
+      if (!String(m.id_mitra || '').startsWith(prefix + '-')) return max;
       const match = String(m.id_mitra || '').match(/(\d+)$/);
       return match ? Math.max(max, Number(match[1])) : max;
     }, 0);
-    const newId = targetId || `MTR-${String(maxNum + 1).padStart(2, '0')}`;
+    const newId = targetId || `${prefix}-${String(maxNum + 1).padStart(2, '0')}`;
     const newRow = {
       id_mitra: newId,
       id_pegawai: newId,
       nama,
       username,
       sobat_id: String(mitra?.sobat_id || '').trim(),
+      kode_petugas: String(mitra?.kode_petugas || '').trim(),
       kategori: 'MITRA',
-      tim: 'MITRA PENGOLAHAN',
-      peran_boba: ROLES.PENGOLAH,
+      tim: peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+      peran_boba: peranBoba,
       aktif: mitra?.aktif !== undefined ? Boolean(mitra.aktif) : true
     };
     const nextDb = { ...db, mitra: [...existingList, newRow] };
     this._save(nextDb);
     return { ok: true, mitra: nextDb.mitra };
+  }
+
+  async upsertMitraBulk({ rows = [] }) {
+    const db = this._load();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('Data CSV Mitra kosong.');
+    }
+    let nextMitra = (Array.isArray(db.mitra) ? db.mitra : []).map((m) => ({ ...m }));
+    const usedUsernames = new Set([
+      ...db.pegawai.map((p) => p.username.toLowerCase()),
+      ...nextMitra.map((m) => m.username.toLowerCase())
+    ]);
+
+    for (const raw of rows) {
+      const nama = String(raw.nama || '').trim();
+      const username = String(raw.username || '').trim().toLowerCase();
+      if (!nama || !username) {
+        throw new Error('Setiap baris Mitra wajib memiliki nama dan username.');
+      }
+      const byId = raw.id_mitra ? nextMitra.find((m) => m.id_mitra === raw.id_mitra) : null;
+      const byUser = nextMitra.find((m) => m.username.toLowerCase() === username);
+      const existing = byId || byUser;
+      const peranBoba = raw.peran_boba === 'PPL' ? 'PPL' : ROLES.PENGOLAH;
+
+      if (existing) {
+        existing.nama = nama;
+        existing.sobat_id = raw.sobat_id !== undefined ? String(raw.sobat_id) : existing.sobat_id;
+        existing.kode_petugas = raw.kode_petugas !== undefined ? String(raw.kode_petugas) : (existing.kode_petugas || '');
+        existing.peran_boba = peranBoba;
+        existing.tim = peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN';
+        if (raw.aktif !== undefined) existing.aktif = Boolean(raw.aktif);
+      } else {
+        if (usedUsernames.has(username)) {
+          throw new Error(`Username "${username}" sudah digunakan.`);
+        }
+        usedUsernames.add(username);
+        const prefix = peranBoba === 'PPL' ? 'PPL' : 'MTR';
+        const maxNum = nextMitra.reduce((max, m) => {
+          if (!String(m.id_mitra || '').startsWith(prefix + '-')) return max;
+          const match = String(m.id_mitra || '').match(/(\d+)$/);
+          return match ? Math.max(max, Number(match[1])) : max;
+        }, 0);
+        const newId = raw.id_mitra || `${prefix}-${String(maxNum + 1).padStart(2, '0')}`;
+        nextMitra.push({
+          id_mitra: newId,
+          id_pegawai: newId,
+          nama,
+          username,
+          sobat_id: String(raw.sobat_id || '').trim(),
+          kode_petugas: String(raw.kode_petugas || '').trim(),
+          kategori: 'MITRA',
+          tim: peranBoba === 'PPL' ? 'MITRA PPL' : 'MITRA PENGOLAHAN',
+          peran_boba: peranBoba,
+          aktif: raw.aktif !== undefined ? Boolean(raw.aktif) : true
+        });
+      }
+    }
+
+    const nextDb = { ...db, mitra: nextMitra };
+    this._save(nextDb);
+    return { ok: true, mitra: nextDb.mitra, count: rows.length };
   }
 
   async resetDemo() {
@@ -299,6 +364,10 @@ export class GasApiClient {
 
   upsertMitra({ token, mitra }) {
     return this._post('upsertMitra', { token, mitra });
+  }
+
+  upsertMitraBulk({ token, rows }) {
+    return this._post('upsertMitraBulk', { token, rows });
   }
 
   logout({ token }) {

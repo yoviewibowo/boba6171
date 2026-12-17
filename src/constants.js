@@ -59,7 +59,8 @@ export const ROLE_META = {
   ADMIN_IPDS: { label: 'Admin Pengolahan (IPDS)', short: 'Admin IPDS' },
   PML: { label: 'PML (Pengawas Lapangan)', short: 'PML' },
   PENGOLAH: { label: 'Petugas Pengolahan', short: 'Pengolah' },
-  VIEWER: { label: 'Monitoring / Pimpinan', short: 'Viewer' }
+  VIEWER: { label: 'Monitoring / Pimpinan', short: 'Viewer' },
+  PPL: { label: 'PPL (Pendataan Lapangan — Mitra)', short: 'Mitra PPL' }
 };
 
 export const TRIWULAN_META = [

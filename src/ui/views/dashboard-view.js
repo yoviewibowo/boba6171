@@ -247,9 +247,9 @@ export function renderDashboardView(state) {
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">${iconSvg('users', 17)} Rekap per PML &amp; Beban Petugas Pengolahan</h3>
+            <h3 class="card-title">${iconSvg('users', 17)} Rekap Progres per PML (Pegawai Organik)</h3>
           </div>
-          <div class="table-wrap table-compact" style="margin-bottom:12px;">
+          <div class="table-wrap table-compact">
             <table>
               <thead>
                 <tr>
@@ -260,21 +260,83 @@ export function renderDashboardView(state) {
                 </tr>
               </thead>
               <tbody>
-                ${breakdowns.byPml
-                  .map(
-                    (p) => `
-                    <tr>
-                      <td>${escapeHtml(p.nama)}</td>
-                      <td class="mono">${p.rutaCount}</td>
-                      <td class="mono">${p.receivedOrBeyond}/${p.total} (${pct(p.receivedOrBeyond, p.total)})</td>
-                      <td>${p[DOC_STATUSES.PERLU_KONFIRMASI] > 0 ? `<span class="badge tone-danger">${p[DOC_STATUSES.PERLU_KONFIRMASI]}</span>` : '0'}</td>
-                    </tr>`
-                  )
-                  .join('')}
+                ${
+                  breakdowns.byPml.length === 0
+                    ? '<tr><td colspan="4" class="empty-state">Belum ada data PML pada triwulan ini.</td></tr>'
+                    : breakdowns.byPml
+                        .map(
+                          (p) => `
+                          <tr>
+                            <td>${escapeHtml(p.nama)}</td>
+                            <td class="mono">${p.rutaCount}</td>
+                            <td class="mono">${p.receivedOrBeyond}/${p.total} (${pct(p.receivedOrBeyond, p.total)})</td>
+                            <td>${p[DOC_STATUSES.PERLU_KONFIRMASI] > 0 ? `<span class="badge tone-danger">${p[DOC_STATUSES.PERLU_KONFIRMASI]}</span>` : '0'}</td>
+                          </tr>`
+                        )
+                        .join('')
+                }
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
 
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">${iconSvg('users', 17)} Rekap Progres per PPL (Mitra Pendataan Lapangan)</h3>
+              <p class="section-sub">Memantau kelengkapan dokumen lapangan yang masuk dari setiap PPL.</p>
+            </div>
+          </div>
+          <div class="table-wrap table-compact">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama PPL</th>
+                  <th>Ruta</th>
+                  <th>Masuk+</th>
+                  <th>Selesai</th>
+                  <th>Retur</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  breakdowns.byPpl.length === 0
+                    ? '<tr><td colspan="5" class="empty-state">Belum ada alokasi PPL pada triwulan ini.</td></tr>'
+                    : breakdowns.byPpl
+                        .map(
+                          (ppl) => `
+                          <tr>
+                            <td>
+                              <strong>${escapeHtml(ppl.nama)}</strong>
+                              ${ppl.kode_petugas ? `<div class="mono" style="font-size:0.72rem;color:var(--text-muted);">Kode: ${escapeHtml(ppl.kode_petugas)}</div>` : ''}
+                            </td>
+                            <td class="mono">${ppl.rutaCount}</td>
+                            <td>
+                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span class="mono">${ppl.receivedOrBeyond}/${ppl.total}</span>
+                                <span class="badge tone-info">${pct(ppl.receivedOrBeyond, ppl.total)}</span>
+                              </div>
+                            </td>
+                            <td class="mono">${ppl[DOC_STATUSES.SELESAI_ENTRI]}</td>
+                            <td>${ppl[DOC_STATUSES.PERLU_KONFIRMASI] > 0 ? `<span class="badge tone-danger">${ppl[DOC_STATUSES.PERLU_KONFIRMASI]}</span>` : '0'}</td>
+                          </tr>`
+                        )
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">${iconSvg('workbench', 17)} Beban Petugas Pengolahan (Mitra Pengolah)</h3>
+              <p class="section-sub">Rekap dokumen yang diserahkan dan diselesaikan petugas pengolahan.</p>
+            </div>
+          </div>
           <div class="table-wrap table-compact">
             <table>
               <thead>
@@ -293,7 +355,7 @@ export function renderDashboardView(state) {
                         .map(
                           (pg) => `
                           <tr>
-                            <td>${escapeHtml(pg.nama)}</td>
+                            <td><strong>${escapeHtml(pg.nama)}</strong></td>
                             <td class="mono">${pg.assigned}</td>
                             <td class="mono">${pg.inProgress}</td>
                             <td class="mono">${pg.done}</td>
