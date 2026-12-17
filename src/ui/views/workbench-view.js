@@ -1,0 +1,233 @@
+import { ACTIONS, ACTION_META, DOC_TYPES, DOC_STATUSES, ROLES, STATUS_META } from '../../constants.js';
+import { canPerformAction, validateTransition } from '../../domain/state-machine.js';
+import { escapeHtml } from '../../utils/format.js';
+
+export function renderWorkbenchView(state) {
+  const { user, pegawai, rutas, docs, triwulan, workbench } = state;
+  const role = user?.peran_boba;
+
+  const availableActions = [
+    ACTIONS.TERIMA_ADMIN,
+    ACTIONS.SERAH_PENGOLAH,
+    ACTIONS.SELESAI_ENTRI,
+    ACTIONS.RETUR_PML
+  ];
+
+  const activeRutas = rutas.filter(
+    (r) => r.status_sampel === 'AKTIF' && (triwulan === 'ALL' || Number(r.triwulan) === Number(triwulan))
+  );
+  const nksList = Array.from(
+    new Map(
+      activeRutas.map((r) => [
+        `${r.triwulan}::${r.nks}`,
+        { key: `${r.triwulan}::${r.nks}`, triwulan: r.triwulan, nks: r.nks, label: `TW ${r.triwulan} · NKS ${r.nks} (${r.nama_kec} — ${r.pml_nama})` }
+      ])
+    ).values()
+  );
+
+  const selectedAksi = workbench.aksi || ACTIONS.TERIMA_ADMIN;
+  const allowedAction = canPerformAction(role, selectedAksi);
+  const filterNks = workbench.nksKey || '';
+  const filterDocType = workbench.docType || 'ALL';
+  const onlyEligible = workbench.onlyEligible !== false;
+
+  const docsByKey = new Map();
+  for (const d of docs) {
+    if (d.aktif) docsByKey.set(`${d.id_ruta}__${d.jenis_dok}`, d);
+  }
+
+  const visibleRutas = activeRutas.filter((r) => {
+    if (filterNks && `${r.triwulan}::${r.nks}` !== filterNks) return false;
+    if (!onlyEligible) return true;
+    const types = filterDocType === 'ALL' ? DOC_TYPES : [filterDocType];
+    return types.some((dt) => {
+      const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+      return d && validateTransition(d, selectedAksi, { pihak_terkait_nama: 'dummy', catatan: 'dummy' }).ok;
+    });
+  });
+
+  const targetTypes = filterDocType === 'ALL' ? DOC_TYPES : [filterDocType];
+  const selectedKeys = new Set(workbench.selectedDocIds || []);
+
+  const eligibleKeysInView = [];
+  for (const r of visibleRutas) {
+    for (const dt of targetTypes) {
+      const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+      if (d && validateTransition(d, selectedAksi, { pihak_terkait_nama: 'dummy', catatan: 'dummy' }).ok) {
+        eligibleKeysInView.push(d.doc_id);
+      }
+    }
+  }
+
+  const isReceive = selectedAksi === ACTIONS.TERIMA_ADMIN;
+  const isHandover = selectedAksi === ACTIONS.SERAH_PENGOLAH;
+  const isReturn = selectedAksi === ACTIONS.RETUR_PML;
+
+  const counterpartyList = isReceive || isReturn
+    ? pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PML || p.peran_boba === ROLES.ADMIN_IPDS))
+    : pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));
+
+  const defaultCounterparty = workbench.counterparty || visibleRutas[0]?.pml_nama || counterpartyList[0]?.nama || '';
+
+  return `
+    <section aria-labelledby="wb-title">
+      <div class="section-head">
+        <div>
+          <h2 id="wb-title" class="section-title">Workbench Batching &amp; Receiving Dokumen</h2>
+          <p class="section-sub">Pilih jenis transaksi, centang rumah tangga &amp; dokumen secara massal, lalu simpan untuk mencatat timestamp + kode batch.</p>
+        </div>
+        ${
+          state.lastReceipt
+            ? `<button type="button" class="btn" data-action="open-last-receipt">Buka Tanda Terima Terakhir (${escapeHtml(state.lastReceipt.batchCode)})</button>`
+            : ''
+        }
+      </div>
+
+      ${
+        !allowedAction
+          ? `<div class="alert-box tone-warning" style="margin-bottom:14px;">Akun aktif Anda (${escapeHtml(user?.nama)} — ${escapeHtml(role)}) tidak memiliki izin untuk aksi <strong>${escapeHtml(ACTION_META[selectedAksi].label)}</strong>. Ganti akun ke Admin IPDS (atau Pengolah untuk Selesai Entri).</div>`
+          : ''
+      }
+
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;" role="group" aria-label="Pilih mode aksi batching">
+          ${availableActions
+            .map(
+              (a) => `
+              <button
+                type="button"
+                class="btn ${selectedAksi === a ? 'btn-primary' : ''}"
+                data-wb-aksi="${a}"
+              >
+                ${escapeHtml(ACTION_META[a].label)}
+              </button>`
+            )
+            .join('')}
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="wb-nks">Filter NKS / SLS</label>
+            <select id="wb-nks" data-wb-filter="nksKey">
+              <option value="">Semua NKS pada Triwulan Aktif</option>
+              ${nksList
+                .map((n) => `<option value="${escapeHtml(n.key)}" ${filterNks === n.key ? 'selected' : ''}>${escapeHtml(n.label)}</option>`)
+                .join('')}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="wb-doctype">Jenis Dokumen</label>
+            <select id="wb-doctype" data-wb-filter="docType">
+              <option value="ALL" ${filterDocType === 'ALL' ? 'selected' : ''}>Semua Dokumen (BL-1, BL-2, BL-3, LK, S)</option>
+              ${DOC_TYPES.map(
+                (dt) => `<option value="${dt}" ${filterDocType === dt ? 'selected' : ''}>${escapeHtml(dt)}</option>`
+              ).join('')}
+            </select>
+          </div>
+
+          <div class="field" style="justify-content:flex-end;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 0;">
+              <input type="checkbox" data-wb-check-filter="onlyEligible" ${onlyEligible ? 'checked' : ''} />
+              Hanya tampilkan ruta yang siap diproses aksi ini
+            </label>
+          </div>
+
+          <div class="field" style="justify-content:flex-end;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-action="wb-select-all" data-eligible-count="${eligibleKeysInView.length}">
+                Pilih Semua Siap (${eligibleKeysInView.length})
+              </button>
+              <button type="button" class="btn btn-sm" data-action="wb-clear-selection">Bersihkan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TW / NKS / NUS</th>
+              <th>Kepala Rumah Tangga &amp; PML</th>
+              ${targetTypes.map((dt) => `<th style="text-align:center;">${escapeHtml(dt)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              visibleRutas.length === 0
+                ? `<tr><td colspan="${2 + targetTypes.length}" class="empty-state">Tidak ada dokumen yang siap untuk aksi "${escapeHtml(ACTION_META[selectedAksi].label)}" pada filter ini.</td></tr>`
+                : visibleRutas
+                    .map(
+                      (r) => `
+                      <tr>
+                        <td>
+                          <div class="mono"><strong>TW${r.triwulan} · ${escapeHtml(r.nks)} / ${escapeHtml(r.nus)}</strong></div>
+                          <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(r.nama_kec)}</div>
+                        </td>
+                        <td>
+                          <div style="font-weight:700;">${escapeHtml(r.nama_krt)}</div>
+                          <div style="font-size:0.76rem;color:var(--text-muted);">PML: ${escapeHtml(r.pml_nama)}</div>
+                        </td>
+                        ${targetTypes
+                          .map((dt) => {
+                            const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+                            const eligible = d && validateTransition(d, selectedAksi, { pihak_terkait_nama: 'x', catatan: 'x' }).ok;
+                            const stMeta = STATUS_META[d?.status || DOC_STATUSES.BELUM_MASUK];
+                            const checked = d && selectedKeys.has(d.doc_id);
+                            return `
+                              <td style="text-align:center;">
+                                ${
+                                  eligible
+                                    ? `
+                                      <label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:4px 8px;border-radius:8px;border:1px solid ${checked ? 'var(--bps-blue)' : 'var(--border)'};background:${checked ? 'var(--bps-blue-soft)' : '#fff'};">
+                                        <input type="checkbox" data-wb-doc="${escapeHtml(d.doc_id)}" ${checked ? 'checked' : ''} />
+                                        <span class="badge tone-${stMeta.tone}" style="font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>
+                                      </label>`
+                                    : `<span class="badge tone-${stMeta.tone}" style="opacity:0.65;font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>`
+                                }
+                              </td>`;
+                          })
+                          .join('')}
+                      </tr>`
+                    )
+                    .join('')
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <form id="workbench-submit-form" class="workbench-bar">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;flex:1;">
+          <div>
+            <div style="font-size:0.75rem;color:#94a3b8;">Terpilih untuk ${escapeHtml(ACTION_META[selectedAksi].label)}</div>
+            <strong class="mono" style="font-size:1.1rem;">${selectedKeys.size} dokumen</strong>
+          </div>
+
+          ${
+            isReceive || isHandover || isReturn
+              ? `
+                <div class="field" style="min-width:230px;">
+                  <label for="wb-counterparty" style="color:#cbd5e1;">${escapeHtml(ACTION_META[selectedAksi].targetLabel)}</label>
+                  <select id="wb-counterparty" name="counterparty">
+                    ${counterpartyList
+                      .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`)
+                      .join('')}
+                  </select>
+                </div>`
+              : ''
+          }
+
+          <div class="field" style="min-width:220px;flex:1;">
+            <label for="wb-catatan" style="color:#cbd5e1;">Catatan Batch ${isReturn ? '(Wajib)' : '(Opsional)'}</label>
+            <input id="wb-catatan" name="catatan" type="text" value="${escapeHtml(workbench.catatan || '')}" placeholder="${isReturn ? 'Jelaskan alasan pengembalian ke PML...' : 'Mis. Map NKS 15011 lengkap...'}" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" ${!allowedAction || selectedKeys.size === 0 || state.isBusy ? 'disabled' : ''}>
+          ${state.isBusy ? 'Menyimpan...' : `Simpan Batch (${selectedKeys.size})`}
+        </button>
+      </form>
+    </section>
+  `;
+}

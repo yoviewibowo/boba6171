@@ -1,0 +1,200 @@
+import { DOC_TYPES, DOC_STATUSES, STATUS_META, KECAMATAN_PONTIANAK } from '../../constants.js';
+import { detectAnomalies } from '../../domain/analytics.js';
+import { escapeHtml } from '../../utils/format.js';
+
+export function renderMatrixView(state) {
+  const { rutas, docs, triwulan, filters } = state;
+  const anomalies = detectAnomalies(rutas, docs, triwulan);
+  const anomalyRutaSet = new Set([
+    ...anomalies.lkSMismatch.map((a) => a.id_ruta),
+    ...anomalies.blRekapPending.map((a) => a.id_ruta),
+    ...anomalies.returPending.map((a) => a.id_ruta)
+  ]);
+
+  const docsByKey = new Map();
+  for (const d of docs) {
+    docsByKey.set(`${d.id_ruta}__${d.jenis_dok}`, d);
+  }
+
+  const pmlSet = Array.from(new Set(rutas.map((r) => r.pml_nama).filter(Boolean))).sort();
+  const q = String(filters.search || '').trim().toLowerCase();
+
+  const filteredRutas = rutas.filter((r) => {
+    if (triwulan !== 'ALL' && Number(r.triwulan) !== Number(triwulan)) return false;
+    if (!filters.showReplaced && r.status_sampel === 'DIGANTI') return false;
+    if (filters.kodeKec && r.kode_kec !== filters.kodeKec) return false;
+    if (filters.pmlNama && r.pml_nama !== filters.pmlNama) return false;
+    if (filters.onlyAnomalies && !anomalyRutaSet.has(r.id_ruta)) return false;
+    if (filters.docStatus) {
+      const hasMatch = DOC_TYPES.some((dt) => {
+        const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+        return d && d.status === filters.docStatus;
+      });
+      if (!hasMatch) return false;
+    }
+    if (q) {
+      const hay = `${r.nks} ${r.nus} ${r.nama_krt} ${r.pml_nama} ${r.nama_desa} ${r.nama_kec}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  // Group by Triwulan + NKS
+  const groups = new Map();
+  for (const r of filteredRutas) {
+    const key = `TW${r.triwulan}-${r.nks}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        triwulan: r.triwulan,
+        nks: r.nks,
+        nama_kec: r.nama_kec,
+        nama_desa: r.nama_desa,
+        kode_sls: r.kode_sls,
+        nama_sls: r.nama_sls,
+        pml_nama: r.pml_nama,
+        items: []
+      });
+    }
+    groups.get(key).items.push(r);
+  }
+
+  return `
+    <section aria-labelledby="matrix-title">
+      <div class="section-head">
+        <div>
+          <h2 id="matrix-title" class="section-title">Matriks Monitoring Per Rumah Tangga</h2>
+          <p class="section-sub">Klik pill dokumen (<span class="mono">BL-1</span> s.d. <span class="mono">S</span>) untuk melihat timestamp, jejak petugas, atau aksi cepat.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn" data-action="export-status-csv">Unduh CSV Rekap</button>
+          <button type="button" class="btn btn-primary" data-tab="workbench">Proses Batch di Workbench</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="field" style="min-width:190px;flex:1;">
+          <label for="f-search">Cari NKS / Nama KRT / PML</label>
+          <input id="f-search" type="search" data-filter="search" value="${escapeHtml(filters.search)}" placeholder="Ketik NKS, nama KRT, atau PML..." />
+        </div>
+        <div class="field" style="min-width:165px;">
+          <label for="f-kec">Kecamatan</label>
+          <select id="f-kec" data-filter="kodeKec">
+            <option value="">Semua Kecamatan</option>
+            ${KECAMATAN_PONTIANAK.map(
+              (k) => `<option value="${k.kode}" ${filters.kodeKec === k.kode ? 'selected' : ''}>${escapeHtml(k.nama)}</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div class="field" style="min-width:190px;">
+          <label for="f-pml">PML</label>
+          <select id="f-pml" data-filter="pmlNama">
+            <option value="">Semua PML</option>
+            ${pmlSet.map((p) => `<option value="${escapeHtml(p)}" ${filters.pmlNama === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" style="min-width:160px;">
+          <label for="f-status">Memiliki Status</label>
+          <select id="f-status" data-filter="docStatus">
+            <option value="">Semua Status</option>
+            ${Object.values(DOC_STATUSES).map(
+              (st) => `<option value="${st}" ${filters.docStatus === st ? 'selected' : ''}>${escapeHtml(STATUS_META[st].label)}</option>`
+            ).join('')}
+          </select>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:600;padding:8px 4px;cursor:pointer;">
+          <input type="checkbox" data-filter-check="onlyAnomalies" ${filters.onlyAnomalies ? 'checked' : ''} />
+          Hanya Anomali/Retur
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:600;padding:8px 4px;cursor:pointer;">
+          <input type="checkbox" data-filter-check="showReplaced" ${filters.showReplaced ? 'checked' : ''} />
+          Tampilkan Sampel Diganti
+        </label>
+      </div>
+
+      ${
+        groups.size === 0
+          ? '<div class="card empty-state">Tidak ada rumah tangga yang cocok dengan filter saat ini.</div>'
+          : Array.from(groups.values())
+              .map((g) => {
+                const activeCount = g.items.filter((x) => x.status_sampel === 'AKTIF').length;
+                return `
+                  <article class="sls-group">
+                    <div class="sls-group-head">
+                      <div>
+                        <h3 class="sls-title">TW ${g.triwulan} · NKS <span class="mono">${escapeHtml(g.nks)}</span> — ${escapeHtml(g.nama_kec)} / ${escapeHtml(g.nama_desa)}</h3>
+                        <div class="sls-meta">
+                          <span>SLS: <strong class="mono">${escapeHtml(g.kode_sls)}</strong> (${escapeHtml(g.nama_sls)})</span>
+                          <span>PML: <strong>${escapeHtml(g.pml_nama)}</strong></span>
+                        </div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="badge tone-info mono">${activeCount} ruta aktif</span>
+                        <button type="button" class="btn btn-sm" data-workbench-nks="${escapeHtml(g.nks)}" data-workbench-tw="${g.triwulan}">Batch NKS Ini</button>
+                      </div>
+                    </div>
+
+                    <div class="table-wrap" style="border:none;border-radius:0;">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th style="width:70px;">NUS</th>
+                            <th style="min-width:190px;">Kepala Rumah Tangga</th>
+                            <th style="width:120px;">Sampel</th>
+                            <th>Status 5 Dokumen (Klik untuk Detail)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${g.items
+                            .sort((a, b) => a.nus.localeCompare(b.nus))
+                            .map((r) => {
+                              const isReplaced = r.status_sampel === 'DIGANTI';
+                              const hasAnomaly = !isReplaced && anomalyRutaSet.has(r.id_ruta);
+                              return `
+                                <tr class="${isReplaced ? 'is-replaced' : ''}">
+                                  <td class="mono"><strong>${escapeHtml(r.nus)}</strong></td>
+                                  <td>
+                                    <div style="font-weight:700;">${escapeHtml(r.nama_krt)} ${hasAnomaly ? '<span class="badge tone-warning">Cek</span>' : ''}</div>
+                                    <div style="font-size:0.76rem;color:var(--text-muted);">PPL: ${escapeHtml(r.ppl_nama || '-')} · ${escapeHtml(r.alamat || '')}</div>
+                                  </td>
+                                  <td>
+                                    ${
+                                      isReplaced
+                                        ? '<span class="badge tone-neutral">Diganti</span>'
+                                        : r.jenis_sampel === 'Pengganti'
+                                        ? `<span class="badge tone-warning">Pengganti</span><div style="font-size:0.72rem;color:var(--text-muted);">ex-NUS ${escapeHtml(r.nus_diganti)} · ${escapeHtml(r.kasus_recall)}</div>`
+                                        : '<span class="badge tone-success">Utama</span>'
+                                    }
+                                  </td>
+                                  <td>
+                                    <div class="pills-row">
+                                      ${DOC_TYPES.map((dt) => {
+                                        const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+                                        const st = d?.status || DOC_STATUSES.BELUM_MASUK;
+                                        const meta = STATUS_META[st] || STATUS_META.BELUM_MASUK;
+                                        return `
+                                          <button
+                                            type="button"
+                                            class="doc-pill tone-${meta.tone}"
+                                            data-open-doc="${escapeHtml(d?.doc_id || `${r.id_ruta}__${dt}`)}"
+                                            title="${escapeHtml(dt)}: ${escapeHtml(meta.label)}"
+                                          >
+                                            <span class="doc-pill-code">${escapeHtml(dt)}</span>
+                                            <span class="doc-pill-state">${escapeHtml(meta.short)}</span>
+                                          </button>`;
+                                      }).join('')}
+                                    </div>
+                                  </td>
+                                </tr>`;
+                            })
+                            .join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>`;
+              })
+              .join('')
+      }
+    </section>
+  `;
+}

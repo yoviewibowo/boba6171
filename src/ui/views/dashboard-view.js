@@ -1,0 +1,271 @@
+import { DOC_TYPES, DOC_TYPE_META, DOC_STATUSES, TRIWULAN_META } from '../../constants.js';
+import { computeSummary, detectAnomalies, computeBreakdowns } from '../../domain/analytics.js';
+import { escapeHtml } from '../../utils/format.js';
+
+function pct(part, total) {
+  if (!total) return '0%';
+  return `${Math.round((part / total) * 100)}%`;
+}
+
+function barHtml(counts) {
+  const t = counts.total || 1;
+  const wDone = ((counts[DOC_STATUSES.SELESAI_ENTRI] || 0) / t) * 100;
+  const wPeng = ((counts[DOC_STATUSES.DISERAHKAN_PENGOLAH] || 0) / t) * 100;
+  const wAdm = ((counts[DOC_STATUSES.DITERIMA_ADMIN] || 0) / t) * 100;
+  const wRet = ((counts[DOC_STATUSES.PERLU_KONFIRMASI] || 0) / t) * 100;
+  return `
+    <div class="progress-track" aria-hidden="true">
+      <span class="seg-done" style="width:${wDone}%"></span>
+      <span class="seg-pengolah" style="width:${wPeng}%"></span>
+      <span class="seg-admin" style="width:${wAdm}%"></span>
+      <span class="seg-retur" style="width:${wRet}%"></span>
+    </div>
+  `;
+}
+
+export function renderDashboardView(state) {
+  const { rutas, docs, triwulan } = state;
+  const summary = computeSummary(rutas, docs, triwulan);
+  const anomalies = detectAnomalies(rutas, docs, triwulan);
+  const breakdowns = computeBreakdowns(rutas, docs, triwulan);
+
+  const twInfo =
+    triwulan === 'ALL'
+      ? 'Seluruh Triwulan I–IV (SPKRT 2027 — awal 2028)'
+      : (() => {
+          const m = TRIWULAN_META.find((x) => x.id === Number(triwulan));
+          return m ? `${m.label} · Lapangan: ${m.periode} · Entri: ${m.entri}` : '';
+        })();
+
+  const totalAlerts = anomalies.lkSMismatch.length + anomalies.blRekapPending.length + anomalies.returPending.length;
+
+  return `
+    <section aria-labelledby="dash-title">
+      <div class="section-head">
+        <div>
+          <h2 id="dash-title" class="section-title">Dashboard Monitoring Batching Dokumen</h2>
+          <p class="section-sub">${escapeHtml(twInfo)}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" data-tab="workbench">Buka Workbench Batching</button>
+          <button type="button" class="btn" data-tab="matrix">Lihat Matriks Per Ruta</button>
+        </div>
+      </div>
+
+      <div class="grid-kpi">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Target Ruta Aktif</span>
+            <span class="badge tone-info mono">6171</span>
+          </div>
+          <div class="kpi-value">${summary.totalRutaAktif}</div>
+          <div class="kpi-sub">Total dokumen terlacak: <strong class="mono">${summary.overall.total}</strong></div>
+          ${barHtml(summary.overall)}
+          <div class="kpi-sub">Masuk/proses: <strong>${pct(summary.overall.receivedOrBeyond, summary.overall.total)}</strong> · Selesai: <strong>${pct(summary.overall[DOC_STATUSES.SELESAI_ENTRI], summary.overall.total)}</strong></div>
+        </div>
+
+        ${DOC_TYPES.map((dt) => {
+          const c = summary.byDocType[dt];
+          const meta = DOC_TYPE_META[dt];
+          return `
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">${escapeHtml(meta.label)}</span>
+                <span class="badge tone-neutral mono">${escapeHtml(dt)}</span>
+              </div>
+              <div class="kpi-value">${c.receivedOrBeyond}<span style="font-size:0.95rem;color:var(--text-muted);font-weight:500;"> / ${c.total}</span></div>
+              ${barHtml(c)}
+              <div class="kpi-sub">
+                Admin: <strong>${c[DOC_STATUSES.DITERIMA_ADMIN]}</strong> · Pengolah: <strong>${c[DOC_STATUSES.DISERAHKAN_PENGOLAH]}</strong> · Selesai: <strong>${c[DOC_STATUSES.SELESAI_ENTRI]}</strong>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Peringatan Kepatuhan Pedoman SPKRT 2027 (Buku 3 &amp; Buku 4)</h3>
+            <p class="section-sub">Memantau pasangan dokumen LK–S, kesiapan tabel rekap BL-1 &amp; BL-2, serta retur konfirmasi PML.</p>
+          </div>
+          <span class="badge ${totalAlerts > 0 ? 'tone-warning' : 'tone-success'}">${totalAlerts} catatan aktif</span>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:0;">
+          <div>
+            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-warning-fg);">Anomali Pasangan LK–S (${anomalies.lkSMismatch.length})</h4>
+            <div class="alert-list">
+              ${
+                anomalies.lkSMismatch.length === 0
+                  ? '<div class="alert-box tone-success">Semua pasangan VPKRT27-LK dan VPKRT27-S seimbang.</div>'
+                  : anomalies.lkSMismatch
+                      .map(
+                        (a) => `
+                        <div class="alert-item">
+                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                            <strong class="mono">NKS ${escapeHtml(a.nks)} / NUS ${escapeHtml(a.nus)}</strong>
+                            <button type="button" class="btn btn-sm" data-jump-nks="${escapeHtml(a.nks)}">Buka</button>
+                          </div>
+                          <span style="font-size:0.8rem;">${escapeHtml(a.nama_krt)} (PML: ${escapeHtml(a.pml_nama)})</span>
+                          <small style="color:var(--status-warning-fg);">${escapeHtml(a.detail)}</small>
+                        </div>`
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+
+          <div>
+            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--bps-blue-dark);">Rekap BL-1 &amp; BL-2 Belum Siap (${anomalies.blRekapPending.length})</h4>
+            <div class="alert-list">
+              ${
+                anomalies.blRekapPending.length === 0
+                  ? '<div class="alert-box tone-success">Semua ruta tahap akhir sudah menyelesaikan BL-1 &amp; BL-2.</div>'
+                  : anomalies.blRekapPending
+                      .map(
+                        (a) => `
+                        <div class="alert-item">
+                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                            <strong class="mono">NKS ${escapeHtml(a.nks)} / NUS ${escapeHtml(a.nus)}</strong>
+                            <button type="button" class="btn btn-sm" data-jump-nks="${escapeHtml(a.nks)}">Buka</button>
+                          </div>
+                          <span style="font-size:0.8rem;">${escapeHtml(a.nama_krt)} (PML: ${escapeHtml(a.pml_nama)})</span>
+                          <small style="color:var(--text-muted);">${escapeHtml(a.detail)}</small>
+                        </div>`
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+
+          <div>
+            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-danger-fg);">Retur / Perlu Konfirmasi PML (${anomalies.returPending.length})</h4>
+            <div class="alert-list">
+              ${
+                anomalies.returPending.length === 0
+                  ? '<div class="alert-box tone-success">Tidak ada dokumen yang sedang dikembalikan ke PML.</div>'
+                  : anomalies.returPending
+                      .map(
+                        (a) => `
+                        <div class="alert-item">
+                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                            <strong class="mono">${escapeHtml(a.jenis_dok)} · NKS ${escapeHtml(a.nks)}/${escapeHtml(a.nus)}</strong>
+                            <button type="button" class="btn btn-sm" data-open-doc="${escapeHtml(a.doc_id)}">Detail</button>
+                          </div>
+                          <span style="font-size:0.8rem;">${escapeHtml(a.nama_krt)} (PML: ${escapeHtml(a.pml_nama)})</span>
+                          <small style="color:var(--status-danger-fg);">${escapeHtml(a.catatan)}</small>
+                        </div>`
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Rekap Progres per Kecamatan (Kota Pontianak)</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kecamatan</th>
+                  <th>Ruta Aktif</th>
+                  <th>Masuk / Proses</th>
+                  <th>Selesai Entri</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  breakdowns.byKecamatan.length === 0
+                    ? '<tr><td colspan="4" class="empty-state">Belum ada data sampel untuk triwulan ini.</td></tr>'
+                    : breakdowns.byKecamatan
+                        .map(
+                          (k) => `
+                          <tr>
+                            <td><span class="mono" style="color:var(--text-muted);">${escapeHtml(k.kode_kec)}</span> <strong>${escapeHtml(k.nama_kec)}</strong></td>
+                            <td class="mono">${k.rutaCount}</td>
+                            <td>
+                              <div style="display:flex;align-items:center;gap:8px;">
+                                <span class="mono">${k.receivedOrBeyond}/${k.total}</span>
+                                <span class="badge tone-info">${pct(k.receivedOrBeyond, k.total)}</span>
+                              </div>
+                            </td>
+                            <td class="mono">${k[DOC_STATUSES.SELESAI_ENTRI]} (${pct(k[DOC_STATUSES.SELESAI_ENTRI], k.total)})</td>
+                          </tr>`
+                        )
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Rekap per PML &amp; Beban Petugas Pengolahan</h3>
+          </div>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>PML (Pegawai Organik)</th>
+                  <th>Ruta</th>
+                  <th>Diterima+</th>
+                  <th>Retur</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${breakdowns.byPml
+                  .map(
+                    (p) => `
+                    <tr>
+                      <td>${escapeHtml(p.nama)}</td>
+                      <td class="mono">${p.rutaCount}</td>
+                      <td class="mono">${p.receivedOrBeyond}/${p.total} (${pct(p.receivedOrBeyond, p.total)})</td>
+                      <td>${p[DOC_STATUSES.PERLU_KONFIRMASI] > 0 ? `<span class="badge tone-danger">${p[DOC_STATUSES.PERLU_KONFIRMASI]}</span>` : '0'}</td>
+                    </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Petugas Pengolahan</th>
+                  <th>Total Diterima</th>
+                  <th>Sedang Entri</th>
+                  <th>Selesai</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  breakdowns.byPengolah.length === 0
+                    ? '<tr><td colspan="4" class="empty-state">Belum ada dokumen yang diserahkan ke pengolah.</td></tr>'
+                    : breakdowns.byPengolah
+                        .map(
+                          (pg) => `
+                          <tr>
+                            <td>${escapeHtml(pg.nama)}</td>
+                            <td class="mono">${pg.assigned}</td>
+                            <td class="mono">${pg.inProgress}</td>
+                            <td class="mono">${pg.done}</td>
+                          </tr>`
+                        )
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
