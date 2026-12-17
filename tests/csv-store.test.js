@@ -1,0 +1,60 @@
+import { escapeHtml, formatWibTimestamp, generateBatchCode, padNus } from '../src/utils/format.js';
+import { parseRutaCsv, exportStatusCsv, exportLogsCsv, generateTemplateCsv } from '../src/utils/csv.js';
+import { createDemoDataset } from '../src/data/seed-demo.js';
+
+const { test, assert } = window;
+
+test('Task3: escapeHtml neutralizes XSS payloads and quotes (Review Focus #2)', () => {
+  const escaped = escapeHtml(`<script>alert("xss")</script>'&`);
+  assert.equal(escaped.includes('<script>'), false);
+  assert.ok(escaped.includes('&lt;script&gt;'));
+  assert.ok(escaped.includes('&quot;xss&quot;'));
+  assert.ok(escaped.includes('&#39;'));
+  assert.ok(escaped.includes('&amp;'));
+});
+
+test('Task3: formatWibTimestamp, padNus, and generateBatchCode follow spec format', () => {
+  const fixedDate = new Date('2027-02-05T02:30:05Z'); // 09:30:05 WIB
+  const ts = formatWibTimestamp(fixedDate);
+  assert.equal(ts, '2027-02-05 09:30:05');
+  assert.equal(padNus('3'), '003');
+  assert.equal(padNus(10), '010');
+
+  const code1 = generateBatchCode('TERIMA_ADMIN', 1, [], fixedDate);
+  assert.equal(code1, 'RCV-TW1-20270205-001');
+  const code2 = generateBatchCode('TERIMA_ADMIN', 1, [{ batch_kode: 'RCV-TW1-20270205-001' }], fixedDate);
+  assert.equal(code2, 'RCV-TW1-20270205-002');
+});
+
+test('Task3: parseRutaCsv handles UTF-8 BOM, semicolon delimiter, and zero-pads nus (Review Focus #4)', () => {
+  const csvWithBomSemicolon =
+    '\uFEFFtriwulan;kode_kec;nama_kec;kode_desa;nama_desa;kode_sls;nama_sls;nks;nus;jenis_sampel;nama_krt;alamat;pml_nama;ppl_nama;kode_petugas\n' +
+    '1;10;Pontianak Selatan;2;Benua Melayu Darat;100;RT 001;15099;3;Utama;Pak Budi;Jl. Ahmad Yani;Kiki Ananda Rahmayanti, SST;Rizky;01001\n';
+
+  const parsed = parseRutaCsv(csvWithBomSemicolon);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.rows[0].nus, '003');
+  assert.equal(parsed.rows[0].kode_kec, '010');
+  assert.equal(parsed.rows[0].id_ruta, 'TW1-15099-003');
+
+  const invalidCsv = 'triwulan,nks,nus,nama_krt\n1,,2,\n';
+  const badParsed = parseRutaCsv(invalidCsv);
+  assert.equal(badParsed.ok, false);
+  assert.ok(badParsed.errors.length >= 1);
+});
+
+test('Task3: exportStatusCsv & exportLogsCsv escape commas and neutralize Excel formula injection', () => {
+  const ds = createDemoDataset();
+  ds.rutas[0].nama_krt = '=CMD|calc, "Test"';
+  const statusCsv = exportStatusCsv(ds.rutas.slice(0, 1), ds.docs);
+  assert.ok(statusCsv.startsWith('\uFEFF'), 'CSV should start with UTF-8 BOM for Excel');
+  assert.equal(statusCsv.includes('\n=CMD'), false);
+  assert.ok(statusCsv.includes("'=CMD|calc"), 'Should prefix leading = with single quote');
+
+  const logsCsv = exportLogsCsv(ds.logs.slice(0, 3));
+  assert.ok(logsCsv.includes('timestamp_server,batch_kode'));
+
+  const tpl = generateTemplateCsv();
+  assert.ok(tpl.includes('triwulan,kode_kec,nama_kec'));
+});
