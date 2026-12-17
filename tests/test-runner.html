@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>BOBA 6171 Test Runner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 20px; background: #f5f7fa; color: #1e293b; }
+    .pass { color: #15803d; }
+    .fail { color: #b91c1c; font-weight: 600; }
+    pre { background: #fff; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>BOBA 6171 Automated Test Suite</h1>
+  <div id="test-summary" data-status="running">Running...</div>
+  <pre id="test-results"></pre>
+  <script type="module">
+    const resultsEl = document.getElementById('test-results');
+    const summaryEl = document.getElementById('test-summary');
+    const tests = [];
+
+    window.test = (name, fn) => tests.push({ name, fn });
+    window.assert = {
+      ok(cond, msg = 'Expected truthy') {
+        if (!cond) throw new Error(msg);
+      },
+      equal(actual, expected, msg = '') {
+        if (actual !== expected) {
+          throw new Error(`${msg ? msg + ': ' : ''}Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+        }
+      },
+      deepEqual(actual, expected, msg = '') {
+        const a = JSON.stringify(actual);
+        const b = JSON.stringify(expected);
+        if (a !== b) throw new Error(`${msg ? msg + ': ' : ''}Expected ${b}, got ${a}`);
+      },
+      includes(arr, item, msg = '') {
+        if (!arr.includes(item)) {
+          throw new Error(`${msg ? msg + ': ' : ''}Expected ${JSON.stringify(arr)} to include ${JSON.stringify(item)}`);
+        }
+      }
+    };
+
+    const suiteFiles = ['./domain.test.js'];
+    // Optional suites loaded if present
+    async function runAll() {
+      let loadError = null;
+      for (const file of suiteFiles) {
+        try {
+          await import(file);
+        } catch (err) {
+          loadError = err;
+          break;
+        }
+      }
+
+      if (loadError) {
+        summaryEl.textContent = `LOAD ERROR: ${loadError.message}`;
+        summaryEl.dataset.status = 'fail';
+        resultsEl.textContent = loadError.stack || String(loadError);
+        return;
+      }
+
+      let passed = 0;
+      let failed = 0;
+      const lines = [];
+      for (const t of tests) {
+        try {
+          await t.fn();
+          passed++;
+          lines.push(`[PASS] ${t.name}`);
+        } catch (err) {
+          failed++;
+          lines.push(`[FAIL] ${t.name}\n       ${err.message}`);
+        }
+      }
+
+      summaryEl.textContent = `TOTAL: ${tests.length} | PASSED: ${passed} | FAILED: ${failed}`;
+      summaryEl.dataset.status = failed === 0 && tests.length > 0 ? 'pass' : 'fail';
+      resultsEl.textContent = lines.join('\n');
+    }
+
+    runAll();
+  </script>
+</body>
+</html>
