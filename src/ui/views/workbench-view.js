@@ -1,6 +1,14 @@
 import { ACTIONS, ACTION_META, DOC_TYPES, DOC_STATUSES, ROLES, STATUS_META } from '../../constants.js';
 import { canPerformAction, validateTransition } from '../../domain/state-machine.js';
 import { escapeHtml } from '../../utils/format.js';
+import { iconSvg } from '../icons.js';
+
+const ACTION_ICONS = {
+  [ACTIONS.TERIMA_ADMIN]: 'receive',
+  [ACTIONS.SERAH_PENGOLAH]: 'handover',
+  [ACTIONS.SELESAI_ENTRI]: 'done',
+  [ACTIONS.RETUR_PML]: 'return'
+};
 
 export function renderWorkbenchView(state) {
   const { user, pegawai, rutas, docs, triwulan, workbench } = state;
@@ -77,12 +85,15 @@ export function renderWorkbenchView(state) {
     <section aria-labelledby="wb-title">
       <div class="section-head">
         <div>
-          <h2 id="wb-title" class="section-title">Workbench Batching &amp; Receiving Dokumen</h2>
+          <h2 id="wb-title" class="section-title">
+            ${iconSvg('workbench', 22)}
+            <span>Workbench Batching &amp; Receiving Dokumen</span>
+          </h2>
           <p class="section-sub">Pilih jenis transaksi, centang rumah tangga &amp; dokumen secara massal, lalu simpan untuk mencatat timestamp + kode batch.</p>
         </div>
         ${
           state.lastReceipt
-            ? `<button type="button" class="btn" data-action="open-last-receipt">Buka Tanda Terima Terakhir (${escapeHtml(state.lastReceipt.batchCode)})</button>`
+            ? `<button type="button" class="btn" data-action="open-last-receipt">${iconSvg('logs', 15)} Buka Tanda Terima Terakhir (${escapeHtml(state.lastReceipt.batchCode)})</button>`
             : ''
         }
       </div>
@@ -93,19 +104,24 @@ export function renderWorkbenchView(state) {
           : ''
       }
 
-      <div class="card" style="margin-bottom:14px;">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;" role="group" aria-label="Pilih mode aksi batching">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="wb-action-grid" role="group" aria-label="Pilih mode aksi batching">
           ${availableActions
-            .map(
-              (a) => `
+            .map((a) => {
+              const meta = ACTION_META[a];
+              return `
               <button
                 type="button"
-                class="btn ${selectedAksi === a ? 'btn-primary' : ''}"
+                class="wb-mode-btn ${selectedAksi === a ? 'is-active' : ''}"
                 data-wb-aksi="${a}"
               >
-                ${escapeHtml(ACTION_META[a].label)}
-              </button>`
-            )
+                <span class="wb-mode-icon">${iconSvg(ACTION_ICONS[a] || 'cup', 17)}</span>
+                <span>
+                  <span style="display:block;font-size:0.71rem;text-transform:uppercase;letter-spacing:0.04em;opacity:0.75;">${escapeHtml(meta.badge)}</span>
+                  <strong style="font-size:0.86rem;">${escapeHtml(meta.label)}</strong>
+                </span>
+              </button>`;
+            })
             .join('')}
         </div>
 
@@ -131,7 +147,7 @@ export function renderWorkbenchView(state) {
           </div>
 
           <div class="field" style="justify-content:flex-end;">
-            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:8px 0;">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:8px 0;">
               <input type="checkbox" data-wb-check-filter="onlyEligible" ${onlyEligible ? 'checked' : ''} />
               Hanya tampilkan ruta yang siap diproses aksi ini
             </label>
@@ -167,7 +183,7 @@ export function renderWorkbenchView(state) {
                       <tr>
                         <td>
                           <div class="mono"><strong>TW${r.triwulan} · ${escapeHtml(r.nks)} / ${escapeHtml(r.nus)}</strong></div>
-                          <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(r.nama_kec)}</div>
+                          <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(r.nama_kec)} · ${escapeHtml(r.nama_desa || '')}</div>
                         </td>
                         <td>
                           <div style="font-weight:700;">${escapeHtml(r.nama_krt)}</div>
@@ -184,7 +200,7 @@ export function renderWorkbenchView(state) {
                                 ${
                                   eligible
                                     ? `
-                                      <label style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:4px 8px;border-radius:8px;border:1px solid ${checked ? 'var(--bps-blue)' : 'var(--border)'};background:${checked ? 'var(--bps-blue-soft)' : '#fff'};">
+                                      <label class="wb-doc-tile ${checked ? 'is-checked' : ''}">
                                         <input type="checkbox" data-wb-doc="${escapeHtml(d.doc_id)}" ${checked ? 'checked' : ''} />
                                         <span class="badge tone-${stMeta.tone}" style="font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>
                                       </label>`
@@ -202,17 +218,17 @@ export function renderWorkbenchView(state) {
       </div>
 
       <form id="workbench-submit-form" class="workbench-bar">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;flex:1;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;flex:1;">
           <div>
-            <div style="font-size:0.75rem;color:#94a3b8;">Terpilih untuk ${escapeHtml(ACTION_META[selectedAksi].label)}</div>
-            <strong class="mono" style="font-size:1.1rem;">${selectedKeys.size} dokumen</strong>
+            <div style="font-size:0.75rem;color:#e4c9aa;">Terpilih untuk ${escapeHtml(ACTION_META[selectedAksi].label)}</div>
+            <strong class="mono" style="font-size:1.14rem;">${selectedKeys.size} dokumen</strong>
           </div>
 
           ${
             isReceive || isHandover || isReturn
               ? `
                 <div class="field" style="min-width:230px;">
-                  <label for="wb-counterparty" style="color:#cbd5e1;">${escapeHtml(ACTION_META[selectedAksi].targetLabel)}</label>
+                  <label for="wb-counterparty">${escapeHtml(ACTION_META[selectedAksi].targetLabel)}</label>
                   <select id="wb-counterparty" name="counterparty">
                     ${counterpartyList
                       .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`)
@@ -223,7 +239,7 @@ export function renderWorkbenchView(state) {
           }
 
           <div class="field" style="min-width:220px;flex:1;">
-            <label for="wb-catatan" style="color:#cbd5e1;">Catatan Batch ${isReturn ? '(Wajib)' : '(Opsional)'}</label>
+            <label for="wb-catatan">Catatan Batch ${isReturn ? '(Wajib)' : '(Opsional)'}</label>
             <input id="wb-catatan" name="catatan" type="text" value="${escapeHtml(workbench.catatan || '')}" placeholder="${isReturn ? 'Jelaskan alasan pengembalian ke PML...' : 'Mis. Map NKS 15011 lengkap...'}" />
           </div>
         </div>

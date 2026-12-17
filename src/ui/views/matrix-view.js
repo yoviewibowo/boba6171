@@ -1,6 +1,7 @@
-import { DOC_TYPES, DOC_STATUSES, STATUS_META, KECAMATAN_PONTIANAK } from '../../constants.js';
+import { DOC_TYPES, DOC_STATUSES, STATUS_META, KECAMATAN_PONTIANAK, getDesaByKecamatan } from '../../constants.js';
 import { detectAnomalies } from '../../domain/analytics.js';
 import { escapeHtml } from '../../utils/format.js';
+import { iconSvg } from '../icons.js';
 
 export function renderMatrixView(state) {
   const { rutas, docs, triwulan, filters } = state;
@@ -18,12 +19,15 @@ export function renderMatrixView(state) {
 
   const pmlSet = Array.from(new Set(rutas.map((r) => r.pml_nama).filter(Boolean))).sort();
   const q = String(filters.search || '').trim().toLowerCase();
+  const kelurahanList = getDesaByKecamatan(filters.kodeKec || '');
 
   const filteredRutas = rutas.filter((r) => {
     if (triwulan !== 'ALL' && Number(r.triwulan) !== Number(triwulan)) return false;
     if (!filters.showReplaced && r.status_sampel === 'DIGANTI') return false;
     const kecKode = String(r.kode_kec ?? '').padStart(3, '0');
+    const desaKode = String(r.kode_desa ?? '').padStart(3, '0');
     if (filters.kodeKec && kecKode !== filters.kodeKec) return false;
+    if (filters.kodeDesa && `${kecKode}-${desaKode}` !== filters.kodeDesa) return false;
     if (filters.pmlNama && r.pml_nama !== filters.pmlNama) return false;
     if (filters.onlyAnomalies && !anomalyRutaSet.has(r.id_ruta)) return false;
     if (filters.docStatus) {
@@ -64,12 +68,15 @@ export function renderMatrixView(state) {
     <section aria-labelledby="matrix-title">
       <div class="section-head">
         <div>
-          <h2 id="matrix-title" class="section-title">Matriks Monitoring Per Rumah Tangga</h2>
+          <h2 id="matrix-title" class="section-title">
+            ${iconSvg('matrix', 22)}
+            <span>Matriks Monitoring Per Rumah Tangga</span>
+          </h2>
           <p class="section-sub">Klik pill dokumen (<span class="mono">BL-1</span> s.d. <span class="mono">S</span>) untuk melihat timestamp, jejak petugas, atau aksi cepat.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn" data-action="export-status-csv">Unduh CSV Rekap</button>
-          <button type="button" class="btn btn-primary" data-tab="workbench">Proses Batch di Workbench</button>
+          <button type="button" class="btn" data-action="export-status-csv">${iconSvg('download', 15)} Unduh CSV Rekap</button>
+          <button type="button" class="btn btn-primary" data-tab="workbench">${iconSvg('workbench', 15)} Proses Batch di Workbench</button>
         </div>
       </div>
 
@@ -81,20 +88,30 @@ export function renderMatrixView(state) {
         <div class="field" style="min-width:165px;">
           <label for="f-kec">Kecamatan</label>
           <select id="f-kec" data-filter="kodeKec">
-            <option value="">Semua Kecamatan</option>
+            <option value="">Semua Kecamatan (6)</option>
             ${KECAMATAN_PONTIANAK.map(
-              (k) => `<option value="${k.kode}" ${filters.kodeKec === k.kode ? 'selected' : ''}>${escapeHtml(k.nama)}</option>`
+              (k) => `<option value="${k.kode}" ${filters.kodeKec === k.kode ? 'selected' : ''}>${k.kode} — ${escapeHtml(k.nama)}</option>`
             ).join('')}
           </select>
         </div>
-        <div class="field" style="min-width:190px;">
+        <div class="field" style="min-width:175px;">
+          <label for="f-desa">Kelurahan (${kelurahanList.length})</label>
+          <select id="f-desa" data-filter="kodeDesa">
+            <option value="">Semua Kelurahan</option>
+            ${kelurahanList.map((d) => {
+              const val = `${d.kode_kec}-${d.kode_desa}`;
+              return `<option value="${val}" ${filters.kodeDesa === val ? 'selected' : ''}>${d.kode_desa} — ${escapeHtml(d.nama_desa)}</option>`;
+            }).join('')}
+          </select>
+        </div>
+        <div class="field" style="min-width:185px;">
           <label for="f-pml">PML</label>
           <select id="f-pml" data-filter="pmlNama">
             <option value="">Semua PML</option>
             ${pmlSet.map((p) => `<option value="${escapeHtml(p)}" ${filters.pmlNama === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
           </select>
         </div>
-        <div class="field" style="min-width:160px;">
+        <div class="field" style="min-width:155px;">
           <label for="f-status">Memiliki Status</label>
           <select id="f-status" data-filter="docStatus">
             <option value="">Semua Status</option>
@@ -131,7 +148,7 @@ export function renderMatrixView(state) {
                       </div>
                       <div style="display:flex;align-items:center;gap:8px;">
                         <span class="badge tone-info mono">${activeCount} ruta aktif</span>
-                        <button type="button" class="btn btn-sm" data-workbench-nks="${escapeHtml(g.nks)}" data-workbench-tw="${g.triwulan}">Batch NKS Ini</button>
+                        <button type="button" class="btn btn-sm" data-workbench-nks="${escapeHtml(g.nks)}" data-workbench-tw="${g.triwulan}">${iconSvg('workbench', 13)} Batch NKS Ini</button>
                       </div>
                     </div>
 
@@ -180,7 +197,10 @@ export function renderMatrixView(state) {
                                             data-open-doc="${escapeHtml(d?.doc_id || `${r.id_ruta}__${dt}`)}"
                                             title="${escapeHtml(dt)}: ${escapeHtml(meta.label)}"
                                           >
-                                            <span class="doc-pill-code">${escapeHtml(dt)}</span>
+                                            <span class="doc-pill-top">
+                                              <span class="pearl-dot pearl-${meta.tone}" aria-hidden="true"></span>
+                                              <span class="doc-pill-code">${escapeHtml(dt)}</span>
+                                            </span>
                                             <span class="doc-pill-state">${escapeHtml(meta.short)}</span>
                                           </button>`;
                                       }).join('')}

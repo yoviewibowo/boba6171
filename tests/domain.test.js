@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../config.js';
-import { DOC_TYPES, DOC_STATUSES, ACTIONS, ROLES, KECAMATAN_PONTIANAK } from '../src/constants.js';
+import { DOC_TYPES, DOC_STATUSES, ACTIONS, ROLES, KECAMATAN_PONTIANAK, MASTER_DESA_PONTIANAK, findDesaMeta } from '../src/constants.js';
+import { renderFooter } from '../src/ui/components.js';
 import { SEED_PEGAWAI } from '../src/data/seed-pegawai.js';
 import { createDemoDataset } from '../src/data/seed-demo.js';
 
@@ -14,8 +15,16 @@ test('Task1: config and constants match BOBA 6171 SPKRT 2027 spec', () => {
   assert.ok(ROLES.ADMIN_IPDS);
 });
 
-test('Task1: SEED_PEGAWAI contains 37 sanitized BPS Pontianak staff with 4 IPDS admins', () => {
-  assert.equal(SEED_PEGAWAI.length, 37);
+test('Task1: SEED_PEGAWAI contains 34 sanitized BPS Pontianak staff with 4 IPDS admins', () => {
+  assert.equal(SEED_PEGAWAI.length, 34);
+  const removedNames = ['Agus Purwanto', 'Doni Septian', 'Tommy'];
+  for (const rName of removedNames) {
+    assert.equal(SEED_PEGAWAI.some((p) => p.nama.includes(rName)), false, `${rName} must be removed from SEED_PEGAWAI`);
+  }
+  assert.equal(MASTER_DESA_PONTIANAK.length, 29);
+  assert.equal(findDesaMeta('031', '004')?.nama_desa, 'Mariana');
+  assert.equal(findDesaMeta('011', '003')?.nama_kec, 'Pontianak Tenggara');
+  assert.ok(renderFooter().includes('by yovie.wibowo'));
   const ipdsAdmins = SEED_PEGAWAI.filter((p) => p.tim === 'IPDS' && p.peran_boba === ROLES.ADMIN_IPDS);
   assert.equal(ipdsAdmins.length, 4);
   for (const p of SEED_PEGAWAI) {
@@ -30,7 +39,7 @@ test('Task1: SEED_PEGAWAI contains 37 sanitized BPS Pontianak staff with 4 IPDS 
 
 test('Task1: createDemoDataset initializes 5 active docs per active ruta and includes replacement + anomaly cases', () => {
   const ds = createDemoDataset();
-  assert.equal(ds.pegawai.length, 37);
+  assert.equal(ds.pegawai.length, 34);
   const activeRutas = ds.rutas.filter((r) => r.status_sampel === 'AKTIF');
   const replacedRutas = ds.rutas.filter((r) => r.status_sampel === 'DIGANTI');
   assert.ok(activeRutas.length >= 20, 'Should have realistic multi-SLS active households');

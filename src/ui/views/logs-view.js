@@ -1,5 +1,6 @@
 import { ACTIONS, ACTION_META, STATUS_META } from '../../constants.js';
 import { escapeHtml } from '../../utils/format.js';
+import { iconSvg } from '../icons.js';
 
 export function renderLogsView(state) {
   const { logs, triwulan, logFilters } = state;
@@ -19,12 +20,15 @@ export function renderLogsView(state) {
     <section aria-labelledby="logs-title">
       <div class="section-head">
         <div>
-          <h2 id="logs-title" class="section-title">Riwayat Audit Serah Terima &amp; Ekspor</h2>
+          <h2 id="logs-title" class="section-title">
+            ${iconSvg('logs', 22)}
+            <span>Riwayat Audit Serah Terima &amp; Ekspor</span>
+          </h2>
           <p class="section-sub">Setiap penerimaan, penyerahan ke pengolah, retur, dan koreksi tercatat permanen beserta timestamp server.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn" data-action="export-status-csv">Unduh CSV Rekap Status</button>
-          <button type="button" class="btn btn-primary" data-action="export-logs-csv">Unduh CSV Log Audit</button>
+          <button type="button" class="btn" data-action="export-status-csv">${iconSvg('download', 15)} Unduh CSV Rekap Status</button>
+          <button type="button" class="btn btn-primary" data-action="export-logs-csv">${iconSvg('download', 15)} Unduh CSV Log Audit</button>
         </div>
       </div>
 

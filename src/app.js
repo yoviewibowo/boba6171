@@ -5,7 +5,7 @@ import { detectAnomalies } from './domain/analytics.js';
 import { createApiClient } from './services/api-client.js';
 import { exportLogsCsv, exportStatusCsv, generateTemplateCsv, parseRutaCsv } from './utils/csv.js';
 import { escapeHtml, padNus } from './utils/format.js';
-import { renderDocDrawer, renderHeader, renderLoginGate, renderPrintReceiptModal } from './ui/components.js';
+import { renderDocDrawer, renderFooter, renderHeader, renderLoginGate, renderPrintReceiptModal } from './ui/components.js';
 import { renderDashboardView } from './ui/views/dashboard-view.js';
 import { renderMatrixView } from './ui/views/matrix-view.js';
 import { renderWorkbenchView } from './ui/views/workbench-view.js';
@@ -70,11 +70,13 @@ const state = {
   filters: {
     search: '',
     kodeKec: '',
+    kodeDesa: '',
     pmlNama: '',
     docStatus: '',
     onlyAnomalies: false,
     showReplaced: false
   },
+  adminKecFilter: '',
   workbench: {
     aksi: ACTIONS.TERIMA_ADMIN,
     nksKey: '',
@@ -217,6 +219,7 @@ function render() {
     <main id="main-content" class="main-wrap ${state.activeReceipt ? 'no-print' : ''}">
       ${mainHtml}
     </main>
+    ${renderFooter()}
     ${drawerHtml}
     ${receiptHtml}
   `;
@@ -478,7 +481,7 @@ appEl.addEventListener('click', async (e) => {
     try {
       const testClient = createApiClient({ mode: 'live', gasUrl: url });
       const res = await testClient.ping();
-      showToast(`Koneksi berhasil! Server: ${escapeHtml(res.app || 'BOBA 6171')} (${res.serverTime || 'OK'})`, 'success');
+      showToast(`Koneksi berhasil! Server: ${res.app || 'BOBA 6171'} (${res.serverTime || 'OK'})`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -495,8 +498,18 @@ appEl.addEventListener('change', async (e) => {
     return;
   }
 
+  if (e.target.id === 'admin-kec-filter') {
+    state.adminKecFilter = e.target.value;
+    render();
+    return;
+  }
+
   if (e.target.matches('[data-filter]')) {
-    state.filters[e.target.dataset.filter] = e.target.value;
+    const key = e.target.dataset.filter;
+    state.filters[key] = e.target.value;
+    if (key === 'kodeKec') {
+      state.filters.kodeDesa = '';
+    }
     render();
     return;
   }
@@ -562,6 +575,8 @@ appEl.addEventListener('change', async (e) => {
       render();
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      e.target.value = '';
     }
     return;
   }

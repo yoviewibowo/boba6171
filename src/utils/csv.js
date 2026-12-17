@@ -1,4 +1,4 @@
-import { DOC_TYPES } from '../constants.js';
+import { DOC_TYPES, findDesaMeta, KECAMATAN_PONTIANAK } from '../constants.js';
 import { padCode, padNus } from './format.js';
 
 function detectDelimiter(headerLine) {
@@ -104,14 +104,19 @@ export function parseRutaCsv(csvText) {
       continue;
     }
 
+    const kodeKec = padCode(obj.kode_kec || '010', 3);
+    const kodeDesa = padCode(obj.kode_desa || '001', 3);
+    const desaMeta = findDesaMeta(kodeKec, kodeDesa);
+    const kecMeta = KECAMATAN_PONTIANAK.find((k) => k.kode === kodeKec);
+
     rows.push({
       id_ruta: obj.id_ruta || `TW${tw}-${nks}-${nus}`,
       triwulan: tw,
       tahun_kegiatan: Number(obj.tahun_kegiatan || 2027),
-      kode_kec: padCode(obj.kode_kec || '010', 3),
-      nama_kec: obj.nama_kec || '',
-      kode_desa: padCode(obj.kode_desa || '001', 3),
-      nama_desa: obj.nama_desa || '',
+      kode_kec: kodeKec,
+      nama_kec: obj.nama_kec || desaMeta?.nama_kec || kecMeta?.nama || '',
+      kode_desa: kodeDesa,
+      nama_desa: obj.nama_desa || desaMeta?.nama_desa || '',
       kode_sls: padCode(obj.kode_sls || '00100', 5),
       nama_sls: obj.nama_sls || '',
       nks,
@@ -173,7 +178,7 @@ export function generateTemplateCsv() {
     'pml_nama', 'ppl_nama', 'kode_petugas', 'catatan'
   ];
   const sample = [
-    '1', '010', 'Pontianak Selatan', '002', 'Benua Melayu Darat', '00100', 'RT 001 / RW 001',
+    '1', '010', 'Pontianak Selatan', '003', 'Benua Melayu Darat', '00100', 'RT 001 / RW 001',
     '15011', '001', 'Utama', '', 'Normal', 'Contoh Kepala Ruta', 'Jl. Gajah Mada No. 1',
     'Kiki Ananda Rahmayanti, SST', 'Rizky Pratama', '01001', ''
   ];

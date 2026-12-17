@@ -1,9 +1,8 @@
 import { ROLES } from '../constants.js';
 
-// Daftar 37 pegawai organik BPS Kota Pontianak (disanitasi: hanya Nama + Tim, tanpa NIP/Email/Rekening di repo publik)
+// Daftar 34 pegawai organik aktif BPS Kota Pontianak (disanitasi: hanya Nama + Tim, tanpa NIP/Email/Rekening di repo publik)
 export const SEED_PEGAWAI = [
   { id_pegawai: 'PEG-01', nama: 'Ade Rahmah Nurhidayah, SST', username: 'ade.nurhidayah', tim: 'NWAS', peran_boba: ROLES.PML, aktif: true },
-  { id_pegawai: 'PEG-02', nama: 'Agus Purwanto, SST, M.A', username: 'agus.purwanto', tim: 'TB', peran_boba: ROLES.VIEWER, aktif: true },
   { id_pegawai: 'PEG-03', nama: 'Agustina, SE', username: 'agustina.una', tim: 'PRODUKSI', peran_boba: ROLES.PML, aktif: true },
   { id_pegawai: 'PEG-04', nama: 'Aisya Sabrina, SST', username: 'aisya.sabrina', tim: 'PRODUKSI', peran_boba: ROLES.PML, aktif: true },
   { id_pegawai: 'PEG-05', nama: 'Alfian Syamsurizal, S.Tr.Stat.', username: 'alfiansrz', tim: 'SOSIAL', peran_boba: ROLES.PML, aktif: true },
@@ -16,7 +15,6 @@ export const SEED_PEGAWAI = [
   { id_pegawai: 'PEG-12', nama: 'Barry Lamhot Sihite S.Tr.Stat.', username: 'barry.lamhot', tim: 'DISTRIBUSI', peran_boba: ROLES.PML, aktif: true },
   { id_pegawai: 'PEG-13', nama: 'Dhafa Nabila Adilya A.Md.Stat.', username: 'dhafanabila.dly', tim: 'TU', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-14', nama: 'Dody Saputro SST, M.Si.', username: 'dody_s', tim: 'KEPALA', peran_boba: ROLES.VIEWER, aktif: true },
-  { id_pegawai: 'PEG-15', nama: 'Doni Septian SST', username: 'doni.septian', tim: 'TB', peran_boba: ROLES.VIEWER, aktif: true },
   { id_pegawai: 'PEG-16', nama: 'Elsada Lavenia Panggabean, A.Md.Kb.N.', username: 'elsada.lavenia', tim: 'TU', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-17', nama: 'Fadiyah Hidayah A.Md.Stat.', username: 'fadiyah.hidayah', tim: 'DISTRIBUSI', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-18', nama: 'Fatmawati, SST', username: 'fatmawati', tim: 'NWAS', peran_boba: ROLES.PML, aktif: true },
@@ -32,7 +30,6 @@ export const SEED_PEGAWAI = [
   { id_pegawai: 'PEG-28', nama: 'Saskia Khairunnisa S.Tr.Stat.', username: 'saskia.khairunnisa', tim: 'NWAS', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-29', nama: 'Siti Fenisha Indah Puteri, S.Tr.Stat.', username: 'sitifenisha', tim: 'SOSIAL', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-30', nama: 'Sri Hartati, SE', username: 'sri.hartati', tim: 'PRODUKSI', peran_boba: ROLES.PML, aktif: true },
-  { id_pegawai: 'PEG-31', nama: 'Tommy Priyatna, SE, ME', username: 'tommy', tim: 'DISTRIBUSI', peran_boba: ROLES.PML, aktif: true },
   { id_pegawai: 'PEG-32', nama: 'Yovi Iswanto Wibowo, S.Tr.Stat.', username: 'yovi.wibowo', tim: 'IPDS', peran_boba: ROLES.ADMIN_IPDS, aktif: true },
   { id_pegawai: 'PEG-33', nama: 'Yuarma Angguning Rani, A.Md.', username: 'yuarma', tim: 'DISTRIBUSI', peran_boba: ROLES.PENGOLAH, aktif: true },
   { id_pegawai: 'PEG-34', nama: 'Yuni Sriwinarni', username: 'sriwinarni', tim: 'IPDS', peran_boba: ROLES.ADMIN_IPDS, aktif: true },

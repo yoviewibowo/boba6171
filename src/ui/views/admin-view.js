@@ -1,17 +1,22 @@
-import { KASUS_RECALL, KECAMATAN_PONTIANAK, ROLES, ROLE_META } from '../../constants.js';
+import { KASUS_RECALL, KECAMATAN_PONTIANAK, MASTER_DESA_PONTIANAK, getDesaByKecamatan, ROLES, ROLE_META } from '../../constants.js';
 import { escapeHtml } from '../../utils/format.js';
+import { iconSvg } from '../icons.js';
 
 export function renderAdminView(state) {
-  const { user, pegawai, rutas, mode, gasUrl } = state;
+  const { user, pegawai, rutas, mode, gasUrl, adminKecFilter = '' } = state;
   const isAdmin = user?.peran_boba === ROLES.ADMIN_IPDS;
   const activeRutas = rutas.filter((r) => r.status_sampel === 'AKTIF');
+  const visibleDesa = getDesaByKecamatan(adminKecFilter);
 
   return `
     <section aria-labelledby="admin-title">
       <div class="section-head">
         <div>
-          <h2 id="admin-title" class="section-title">Master Data, Pegawai &amp; Integrasi Google Sheets</h2>
-          <p class="section-sub">Kelola daftar pegawai BPS Kota Pontianak, impor sampel DSRTU/DSRTP, penggantian sampel, dan koneksi Google Apps Script.</p>
+          <h2 id="admin-title" class="section-title">
+            ${iconSvg('admin', 22)}
+            <span>Master Data, Pegawai &amp; Integrasi Google Sheets</span>
+          </h2>
+          <p class="section-sub">Kelola daftar pegawai BPS Kota Pontianak, master kecamatan/kelurahan (<span class="mono">batas_desa</span>), impor DSRTU/DSRTP, dan koneksi Apps Script.</p>
         </div>
         ${
           mode === 'demo'
@@ -23,8 +28,11 @@ export function renderAdminView(state) {
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Koneksi Backend Google Spreadsheet</h3>
-            <span class="badge ${mode === 'live' ? 'tone-success' : 'tone-warning'}">${mode === 'live' ? 'Live Spreadsheet' : 'Mode Demo Lokal'}</span>
+            <h3 class="card-title">${iconSvg('cup', 17)} Koneksi Backend Google Spreadsheet</h3>
+            <span class="badge ${mode === 'live' ? 'tone-success' : 'tone-warning'}">
+              <span class="pearl-dot ${mode === 'live' ? 'pearl-success' : 'pearl-warning'}" aria-hidden="true"></span>
+              ${mode === 'live' ? 'Live Spreadsheet' : 'Mode Demo Lokal'}
+            </span>
           </div>
 
           <form id="gas-config-form" class="field" style="gap:10px;">
@@ -44,7 +52,7 @@ export function renderAdminView(state) {
             <ol style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
               <li>Buat Google Spreadsheet baru bernama <span class="mono">BOBA_6171_DB</span>, lalu buka <em>Extensions → Apps Script</em>.</li>
               <li>Salin seluruh isi berkas <span class="mono">gas/Code.gs</span> di repositori ke editor Apps Script.</li>
-              <li>Jalankan fungsi <span class="mono">setupInitialSheets</span> sekali untuk membuat 5 tab otomatis (termasuk rumus <span class="mono">Rekap_Triwulan</span> &amp; 37 pegawai awal, PIN default <span class="mono">617100</span>).</li>
+              <li>Jalankan fungsi <span class="mono">setupInitialSheets</span> sekali untuk membuat 5 tab otomatis (termasuk rumus <span class="mono">Rekap_Triwulan</span> &amp; 34 pegawai awal, PIN default <span class="mono">617100</span>).</li>
               <li>Klik <em>Deploy → New deployment → Web app</em> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>), lalu tempel URL <span class="mono">/exec</span> di atas.</li>
             </ol>
           </div>
@@ -52,8 +60,8 @@ export function renderAdminView(state) {
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Impor CSV Sampel DSRTU &amp; Penggantian Sampel</h3>
-            <button type="button" class="btn btn-sm" data-action="download-template-csv">Unduh Template CSV</button>
+            <h3 class="card-title">${iconSvg('doc', 17)} Impor CSV Sampel DSRTU &amp; Penggantian Sampel</h3>
+            <button type="button" class="btn btn-sm" data-action="download-template-csv">${iconSvg('download', 14)} Unduh Template CSV</button>
           </div>
 
           ${
@@ -108,13 +116,60 @@ export function renderAdminView(state) {
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">${iconSvg('mapPin', 17)} Master Wilayah Kota Pontianak (${KECAMATAN_PONTIANAK.length} Kecamatan · ${MASTER_DESA_PONTIANAK.length} Kelurahan)</h3>
+            <p class="section-sub">Referensi resmi kode kecamatan &amp; kelurahan BPS Kota Pontianak (<span class="mono">6171</span>) dari master <span class="mono">batas_desa</span>.</p>
+          </div>
+          <div class="field" style="min-width:210px;">
+            <label for="admin-kec-filter" class="sr-only" style="position:absolute;left:-9999px;">Filter Kecamatan</label>
+            <select id="admin-kec-filter" aria-label="Filter master kelurahan menurut kecamatan">
+              <option value="">Semua Kecamatan (${MASTER_DESA_PONTIANAK.length} Kel.)</option>
+              ${KECAMATAN_PONTIANAK.map(
+                (k) => `<option value="${k.kode}" ${adminKecFilter === k.kode ? 'selected' : ''}>${k.kode} — ${escapeHtml(k.nama)}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap table-compact" style="max-height:300px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID Desa</th>
+                <th>Kode Kec</th>
+                <th>Nama Kecamatan</th>
+                <th>Kode Kel</th>
+                <th>Nama Kelurahan</th>
+                <th>Kode Pos</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${visibleDesa
+                .map(
+                  (d) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(d.iddesa)}</td>
+                    <td class="mono">${escapeHtml(d.kode_kec)}</td>
+                    <td>${escapeHtml(d.nama_kec)}</td>
+                    <td class="mono">${escapeHtml(d.kode_desa)}</td>
+                    <td><strong>${escapeHtml(d.nama_desa)}</strong></td>
+                    <td class="mono">${escapeHtml(d.kodepos)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Daftar Pegawai Organik BPS Kota Pontianak (${pegawai.length} Pegawai)</h3>
+            <h3 class="card-title">${iconSvg('users', 17)} Daftar Pegawai Organik BPS Kota Pontianak (${pegawai.length} Pegawai)</h3>
             <p class="section-sub">Mode Demo publik hanya menampilkan Nama, Tim, Username, dan Peran BOBA (tanpa NIP/Email/Rekening).</p>
           </div>
-          <span class="badge tone-info">${KECAMATAN_PONTIANAK.length} Kecamatan Kota Pontianak</span>
+          <span class="badge tone-info">${KECAMATAN_PONTIANAK.length} Kec · ${MASTER_DESA_PONTIANAK.length} Kel</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -140,7 +195,7 @@ export function renderAdminView(state) {
                       ${
                         isAdmin
                           ? `
-                            <select data-pegawai-role="${escapeHtml(p.id_pegawai)}" aria-label="Peran ${escapeHtml(p.nama)}" style="padding:5px 8px;border-radius:6px;border:1px solid var(--border-strong);font-family:inherit;font-size:0.8rem;">
+                            <select data-pegawai-role="${escapeHtml(p.id_pegawai)}" aria-label="Peran ${escapeHtml(p.nama)}" style="padding:5px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg-card);font-family:inherit;font-size:0.8rem;">
                               ${Object.values(ROLES)
                                 .map((r) => `<option value="${r}" ${p.peran_boba === r ? 'selected' : ''}>${escapeHtml(ROLE_META[r].short)}</option>`)
                                 .join('')}

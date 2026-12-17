@@ -11,20 +11,21 @@ import {
 } from '../constants.js';
 import { canPerformAction, getAllowedRollbackTarget } from '../domain/state-machine.js';
 import { escapeHtml } from '../utils/format.js';
+import { bobaCupLogoSvg, iconSvg } from './icons.js';
 
 export function statusBadgeHtml(status) {
   const meta = STATUS_META[status] || STATUS_META.BELUM_MASUK;
-  return `<span class="badge tone-${meta.tone}">${escapeHtml(meta.label)}</span>`;
+  return `<span class="badge tone-${meta.tone}"><span class="pearl-dot pearl-${meta.tone}" aria-hidden="true"></span>${escapeHtml(meta.label)}</span>`;
 }
 
 export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = [], anomalyCount = 0 }) {
   const roleLabel = ROLE_META[user?.peran_boba]?.short || user?.peran_boba || 'User';
   const tabs = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'matrix', label: 'Matriks Per Ruta', badge: anomalyCount > 0 ? anomalyCount : 0 },
-    { id: 'workbench', label: 'Workbench Batching' },
-    { id: 'logs', label: 'Riwayat & Ekspor' },
-    { id: 'admin', label: 'Master & Integrasi' }
+    { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { id: 'matrix', label: 'Matriks Per Ruta', icon: 'matrix', badge: anomalyCount > 0 ? anomalyCount : 0 },
+    { id: 'workbench', label: 'Workbench Batching', icon: 'workbench' },
+    { id: 'logs', label: 'Riwayat & Ekspor', icon: 'logs' },
+    { id: 'admin', label: 'Master & Integrasi', icon: 'admin' }
   ];
 
   const userControlHtml =
@@ -45,7 +46,7 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
       `
       : `
         <div class="user-box">
-          <span style="font-size:0.82rem;font-weight:700;">${escapeHtml(user?.nama || '')}</span>
+          <span style="font-size:0.82rem;font-weight:700;padding-left:4px;">${escapeHtml(user?.nama || '')}</span>
           <span class="role-chip">${escapeHtml(roleLabel)}</span>
           <button type="button" class="btn btn-sm btn-ghost" data-action="logout">Keluar</button>
         </div>
@@ -56,11 +57,7 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
       <div class="topbar-inner">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-              <rect x="9" y="3" width="6" height="4" rx="1"/>
-              <path d="m9 14 2 2 4-4"/>
-            </svg>
+            ${bobaCupLogoSvg(30)}
           </div>
           <div>
             <h1 class="brand-title">
@@ -92,7 +89,8 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
                 data-tab="${t.id}"
                 aria-current="${activeTab === t.id ? 'page' : 'false'}"
               >
-                ${escapeHtml(t.label)}
+                ${iconSvg(t.icon, 16)}
+                <span>${escapeHtml(t.label)}</span>
                 ${t.badge ? `<span class="nav-badge" title="Catatan / anomali aktif">${t.badge}</span>` : ''}
               </button>`
             )
@@ -111,15 +109,40 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
   `;
 }
 
+export function renderFooter() {
+  return `
+    <footer class="app-footer no-print">
+      <div class="app-footer-inner">
+        <div class="footer-brand">
+          ${iconSvg('cup', 16)}
+          <span><strong>BOBA 6171</strong> · ${escapeHtml(APP_CONFIG.appFullName)} · ${escapeHtml(APP_CONFIG.satkerNama)}</span>
+        </div>
+        <span class="footer-credit">
+          ${iconSvg('sparkle', 13)}
+          <span>by yovie.wibowo</span>
+        </span>
+      </div>
+    </footer>
+  `;
+}
+
 export function renderLoginGate({ gasUrl, errorMessage = '', isLoading = false }) {
   return `
     <div class="login-shell">
       <div class="login-card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-          <span class="brand-code">BPS 6171</span>
-          <strong style="font-size:1.1rem;color:var(--bps-blue-dark);">BOBA 6171 — Live Spreadsheet</strong>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <div class="brand-mark" style="background:var(--boba-espresso);color:#fff8ee;width:44px;height:44px;border-radius:13px;" aria-hidden="true">
+            ${bobaCupLogoSvg(28)}
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong style="font-family:var(--font-display);font-size:1.15rem;color:var(--boba-espresso);">BOBA 6171</strong>
+              <span class="brand-code">BPS 6171</span>
+            </div>
+            <div style="font-size:0.77rem;color:var(--text-muted);">Live Spreadsheet · SPKRT 2027</div>
+          </div>
         </div>
-        <h2 style="margin:0 0 6px;font-size:1.25rem;">Masuk ke Monitoring SPKRT 2027</h2>
+        <h2 style="margin:0 0 6px;font-family:var(--font-display);font-size:1.25rem;">Masuk ke Monitoring SPKRT 2027</h2>
         <p style="margin:0 0 18px;font-size:0.86rem;color:var(--text-muted);">
           Akses data rumah tangga dan log serah terima memerlukan autentikasi pegawai BPS Kota Pontianak.
         </p>
@@ -153,6 +176,10 @@ export function renderLoginGate({ gasUrl, errorMessage = '', isLoading = false }
           </div>
         </form>
       </div>
+      <div class="footer-credit">
+        ${iconSvg('sparkle', 13)}
+        <span>by yovie.wibowo</span>
+      </div>
     </div>
   `;
 }
@@ -184,14 +211,17 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
       <div class="drawer">
         <div class="drawer-head">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-              <span class="badge tone-info mono">${escapeHtml(doc.jenis_dok)}</span>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+              <span class="badge tone-info mono">${iconSvg('doc', 12)} ${escapeHtml(doc.jenis_dok)}</span>
               ${statusBadgeHtml(doc.status)}
             </div>
-            <h2 id="drawer-title" style="margin:0;font-size:1.05rem;">${escapeHtml(docMeta.label)}</h2>
+            <h2 id="drawer-title" style="margin:0;font-family:var(--font-display);font-size:1.08rem;">${escapeHtml(docMeta.label)}</h2>
             <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-muted);">${escapeHtml(ruta.nama_krt)} · NKS <span class="mono">${escapeHtml(ruta.nks)}</span> / NUS <span class="mono">${escapeHtml(ruta.nus)}</span></p>
           </div>
-          <button type="button" class="btn btn-sm" data-action="close-drawer" aria-label="Tutup panel detail">Tutup</button>
+          <button type="button" class="btn btn-sm" data-action="close-drawer" aria-label="Tutup panel detail">
+            ${iconSvg('close', 14)}
+            <span>Tutup</span>
+          </button>
         </div>
 
         <div class="drawer-body">
@@ -203,7 +233,9 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
           </div>
 
           <div>
-            <h3 style="margin:0 0 8px;font-size:0.88rem;">Jejak Timestamp & Serah Terima</h3>
+            <h3 style="margin:0 0 8px;font-family:var(--font-display);font-size:0.92rem;display:flex;align-items:center;gap:6px;">
+              ${iconSvg('logs', 15)} Jejak Timestamp &amp; Serah Terima
+            </h3>
             <div class="kv-grid">
               <span class="kv-label">Diterima Admin</span><span>${doc.tgl_terima_admin ? `<span class="mono">${escapeHtml(doc.tgl_terima_admin)}</span><br/><small>PML: ${escapeHtml(doc.pml_penyerah_nama)} → Admin: ${escapeHtml(doc.admin_penerima_nama)} (${escapeHtml(doc.batch_terima_kode)})</small>` : '<em style="color:var(--text-muted)">Belum diterima</em>'}</span>
               <span class="kv-label">Diserahkan ke Pengolah</span><span>${doc.tgl_serah_pengolah ? `<span class="mono">${escapeHtml(doc.tgl_serah_pengolah)}</span><br/><small>Admin: ${escapeHtml(doc.admin_penyerah_nama)} → Pengolah: ${escapeHtml(doc.pengolah_nama)} (${escapeHtml(doc.batch_serah_kode)})</small>` : '<em style="color:var(--text-muted)">Belum diserahkan</em>'}</span>
@@ -216,7 +248,7 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
             doc.aktif && (canTerima || canSerah || canSelesai || canRetur || canKoreksi)
               ? `
                 <form id="drawer-action-form" class="card" style="background:var(--bg-subtle);display:flex;flex-direction:column;gap:10px;">
-                  <h3 style="margin:0;font-size:0.9rem;">Aksi Cepat Dokumen</h3>
+                  <h3 style="margin:0;font-family:var(--font-display);font-size:0.94rem;">Aksi Cepat Dokumen</h3>
                   <input type="hidden" name="id_ruta" value="${escapeHtml(ruta.id_ruta)}" />
                   <input type="hidden" name="jenis_dok" value="${escapeHtml(doc.jenis_dok)}" />
                   <input type="hidden" name="triwulan" value="${escapeHtml(ruta.triwulan)}" />
@@ -237,11 +269,11 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
                   </div>
 
                   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
-                    ${canTerima ? `<button type="button" class="btn btn-primary btn-sm" data-drawer-aksi="${ACTIONS.TERIMA_ADMIN}">Terima dari PML</button>` : ''}
-                    ${canSerah ? `<button type="button" class="btn btn-primary btn-sm" data-drawer-aksi="${ACTIONS.SERAH_PENGOLAH}">Serahkan ke Pengolah</button>` : ''}
-                    ${canSelesai ? `<button type="button" class="btn btn-success btn-sm" data-drawer-aksi="${ACTIONS.SELESAI_ENTRI}">Tandai Selesai Entri</button>` : ''}
-                    ${canRetur ? `<button type="button" class="btn btn-danger btn-sm" data-drawer-aksi="${ACTIONS.RETUR_PML}">Retur ke PML</button>` : ''}
-                    ${canKoreksi ? `<button type="button" class="btn btn-sm" data-drawer-aksi="${ACTIONS.KOREKSI}" data-target-status="${escapeHtml(rollbackTarget)}">Koreksi → ${escapeHtml(STATUS_META[rollbackTarget]?.short || rollbackTarget)}</button>` : ''}
+                    ${canTerima ? `<button type="button" class="btn btn-primary btn-sm" data-drawer-aksi="${ACTIONS.TERIMA_ADMIN}">${iconSvg('receive', 14)} Terima dari PML</button>` : ''}
+                    ${canSerah ? `<button type="button" class="btn btn-primary btn-sm" data-drawer-aksi="${ACTIONS.SERAH_PENGOLAH}">${iconSvg('handover', 14)} Serahkan ke Pengolah</button>` : ''}
+                    ${canSelesai ? `<button type="button" class="btn btn-success btn-sm" data-drawer-aksi="${ACTIONS.SELESAI_ENTRI}">${iconSvg('done', 14)} Tandai Selesai Entri</button>` : ''}
+                    ${canRetur ? `<button type="button" class="btn btn-danger btn-sm" data-drawer-aksi="${ACTIONS.RETUR_PML}">${iconSvg('return', 14)} Retur ke PML</button>` : ''}
+                    ${canKoreksi ? `<button type="button" class="btn btn-sm" data-drawer-aksi="${ACTIONS.KOREKSI}" data-target-status="${escapeHtml(rollbackTarget)}">${iconSvg('rollback', 14)} Koreksi → ${escapeHtml(STATUS_META[rollbackTarget]?.short || rollbackTarget)}</button>` : ''}
                   </div>
                 </form>
               `
@@ -260,10 +292,10 @@ export function renderPrintReceiptModal({ receipt }) {
     <div class="modal-backdrop" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
       <div class="modal-card">
         <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <strong>Pratinjau Tanda Terima Batch</strong>
+          <strong style="display:inline-flex;align-items:center;gap:7px;">${iconSvg('logs', 16)} Pratinjau Tanda Terima Batch</strong>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-primary btn-sm" data-action="print-receipt">Cetak / Simpan PDF</button>
-            <button type="button" class="btn btn-sm" data-action="close-receipt">Tutup</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="print-receipt">${iconSvg('printer', 14)} Cetak / Simpan PDF</button>
+            <button type="button" class="btn btn-sm" data-action="close-receipt">${iconSvg('close', 14)} Tutup</button>
           </div>
         </div>
 
@@ -279,7 +311,7 @@ export function renderPrintReceiptModal({ receipt }) {
             </div>
           </div>
 
-          <div class="kv-grid" style="margin-bottom:14px;">
+          <div class="kv-grid" style="margin-bottom:14px;background:#f8fafc;border-color:#cbd5e1;">
             <span class="kv-label">Jenis Transaksi</span><span><strong>${escapeHtml(meta.label)}</strong></span>
             <span class="kv-label">Triwulan</span><span>Triwulan ${escapeHtml(receipt.triwulan)}</span>
             <span class="kv-label">Petugas Pencatat</span><span>${escapeHtml(receipt.actorName)}</span>
@@ -287,7 +319,7 @@ export function renderPrintReceiptModal({ receipt }) {
             <span class="kv-label">Jumlah Dokumen</span><span>${receipt.items.length} dokumen</span>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap" style="border-color:#cbd5e1;">
             <table>
               <thead>
                 <tr>

@@ -69,13 +69,15 @@ export const TRIWULAN_META = [
   { id: 4, label: 'Triwulan IV', short: 'TW IV', periode: 'Okt–Des 2027', entri: 'Nov 2027–Jan 2028' }
 ];
 
+export { MASTER_DESA_PONTIANAK, findDesaMeta, getDesaByKecamatan } from './data/master-desa.js';
+
 export const KECAMATAN_PONTIANAK = [
   { kode: '010', nama: 'Pontianak Selatan' },
+  { kode: '011', nama: 'Pontianak Tenggara' },
   { kode: '020', nama: 'Pontianak Timur' },
   { kode: '030', nama: 'Pontianak Barat' },
-  { kode: '040', nama: 'Pontianak Utara' },
-  { kode: '050', nama: 'Pontianak Kota' },
-  { kode: '060', nama: 'Pontianak Tenggara' }
+  { kode: '031', nama: 'Pontianak Kota' },
+  { kode: '040', nama: 'Pontianak Utara' }
 ];
 
 export const KASUS_RECALL = ['Normal', 'Kasus 1', 'Kasus 2', 'Kasus 3'];

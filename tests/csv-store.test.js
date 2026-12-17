@@ -62,10 +62,10 @@ test('Task3: exportStatusCsv & exportLogsCsv escape commas and neutralize Excel 
 import { DemoStore, GasApiClient, createApiClient } from '../src/services/api-client.js';
 
 test('Task4: DemoStore persists mutations in localStorage and resetDemo restores baseline', async () => {
-  localStorage.removeItem('boba6171_demo_db_v1');
+  localStorage.removeItem('boba6171_demo_db_v2');
   const store1 = new DemoStore();
   const boot1 = await store1.bootstrap('ALL');
-  assert.equal(boot1.pegawai.length, 37);
+  assert.equal(boot1.pegawai.length, 34);
 
   const actor = boot1.pegawai.find((p) => p.peran_boba === 'ADMIN_IPDS');
   const res = await store1.batchAction({
@@ -95,9 +95,9 @@ test('Task4: DemoStore upsertRutaBulk adds new rows and supports replace_id_ruta
     rows: [{
       id_ruta: 'TW4-45099-001',
       triwulan: 4,
-      kode_kec: '060',
+      kode_kec: '011',
       nama_kec: 'Pontianak Tenggara',
-      kode_desa: '001',
+      kode_desa: '004',
       nama_desa: 'Bansir Darat',
       kode_sls: '00100',
       nama_sls: 'RT 001',

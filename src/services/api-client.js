@@ -2,7 +2,7 @@ import { createDemoDataset } from '../data/seed-demo.js';
 import { applyBatchMutation, createInitialDocsForRuta, replaceSampel } from '../domain/state-machine.js';
 import { formatWibTimestamp, generateBatchCode } from '../utils/format.js';
 
-const DEMO_STORAGE_KEY = 'boba6171_demo_db_v1';
+const DEMO_STORAGE_KEY = 'boba6171_demo_db_v2';
 
 export class DemoStore {
   constructor() {

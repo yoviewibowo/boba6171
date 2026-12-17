@@ -12,7 +12,7 @@ Aplikasi monitoring *batching* dan serah terima dokumen **Survei Pola Konsumsi R
   - Dukungan **Sampel Pengganti (`DSRTP`)** dan kasus *recall* tanpa merusak denominator 10 rumah tangga aktif per SLS.
 - **Workbench Batching Massal & Cetak Tanda Terima:** Admin IPDS dapat menerima atau menyerahkan banyak dokumen per NKS/SLS sekaligus dan mencetak Berita Acara / Tanda Terima Batch.
 - **Dual-Mode (Mode Demo Lokal & Live Google Spreadsheet):**
-  - Langsung dapat dicoba melalui Mode Demo dengan 37 daftar pegawai BPS Kota Pontianak (disanitasi: Nama + Tim) dan sampel dummy 6 kecamatan Kota Pontianak.
+  - Langsung dapat dicoba melalui Mode Demo dengan 34 daftar pegawai aktif BPS Kota Pontianak (disanitasi: Nama + Tim) dan master 6 kecamatan / 29 kelurahan Kota Pontianak.
   - Terhubung ke Google Spreadsheet via **Google Apps Script (`gas/Code.gs`)** dengan login PIN & token sesi.
 
 ## Cara Deploy ke GitHub Pages
@@ -25,6 +25,6 @@ Aplikasi monitoring *batching* dan serah terima dokumen **Survei Pola Konsumsi R
 
 1. Buat Google Spreadsheet baru bernama `BOBA_6171_DB`.
 2. Buka **Extensions → Apps Script**, tempel isi file `gas/Code.gs`.
-3. Jalankan fungsi `setupInitialSheets` satu kali untuk membuat 5 tab (`Master_Pegawai`, `Master_Ruta`, `Status_Dokumen`, `Log_Batching`, `Rekap_Triwulan`) beserta rumus `COUNTIFS` dan 37 pegawai awal (PIN awal `617100` — segera ubah di sheet `Master_Pegawai`).
+3. Jalankan fungsi `setupInitialSheets` satu kali untuk membuat 5 tab (`Master_Pegawai`, `Master_Ruta`, `Status_Dokumen`, `Log_Batching`, `Rekap_Triwulan`) beserta rumus `COUNTIFS` dan 34 pegawai awal (PIN awal `617100` — segera ubah di sheet `Master_Pegawai`).
 4. Klik **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*), salin URL `/exec`.
 5. Buka tab **Master & Integrasi** di BOBA 6171, tempel URL `/exec`, uji koneksi (**Ping**), lalu klik **Simpan & Hubungkan ke Live Mode**.

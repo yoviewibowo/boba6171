@@ -13,12 +13,12 @@ const KRT_SAMPLES = [
 const PPL_SAMPLES = ['Rizky Pratama', 'Sinta Maharani', 'Dian Saputra', 'Mega Utami', 'Andri Kusuma', 'Novi Anggraini'];
 
 const SLS_BLUEPRINTS = [
-  { triwulan: 1, kode_kec: '010', nama_kec: 'Pontianak Selatan', kode_desa: '002', nama_desa: 'Benua Melayu Darat', kode_sls: '00100', nama_sls: 'RT 001 / RW 001', nks: '15011', pml_id: 'PEG-23', pml_nama: 'Kiki Ananda Rahmayanti, SST', ppl_idx: 0, kode_pml: '01' },
-  { triwulan: 1, kode_kec: '050', nama_kec: 'Pontianak Kota', kode_desa: '004', nama_desa: 'Mariana', kode_sls: '00400', nama_sls: 'RT 002 / RW 003', nks: '15012', pml_id: 'PEG-31', pml_nama: 'Tommy Priyatna, SE, ME', ppl_idx: 1, kode_pml: '02' },
-  { triwulan: 1, kode_kec: '020', nama_kec: 'Pontianak Timur', kode_desa: '003', nama_desa: 'Banjar Serasan', kode_sls: '00200', nama_sls: 'RT 003 / RW 002', nks: '15013', pml_id: 'PEG-04', pml_nama: 'Aisya Sabrina, SST', ppl_idx: 2, kode_pml: '03' },
+  { triwulan: 1, kode_kec: '010', nama_kec: 'Pontianak Selatan', kode_desa: '003', nama_desa: 'Benua Melayu Darat', kode_sls: '00100', nama_sls: 'RT 001 / RW 001', nks: '15011', pml_id: 'PEG-23', pml_nama: 'Kiki Ananda Rahmayanti, SST', ppl_idx: 0, kode_pml: '01' },
+  { triwulan: 1, kode_kec: '031', nama_kec: 'Pontianak Kota', kode_desa: '004', nama_desa: 'Mariana', kode_sls: '00400', nama_sls: 'RT 002 / RW 003', nks: '15012', pml_id: 'PEG-12', pml_nama: 'Barry Lamhot Sihite S.Tr.Stat.', ppl_idx: 1, kode_pml: '02' },
+  { triwulan: 1, kode_kec: '020', nama_kec: 'Pontianak Timur', kode_desa: '002', nama_desa: 'Banjar Serasan', kode_sls: '00200', nama_sls: 'RT 003 / RW 002', nks: '15013', pml_id: 'PEG-04', pml_nama: 'Aisya Sabrina, SST', ppl_idx: 2, kode_pml: '03' },
   { triwulan: 2, kode_kec: '030', nama_kec: 'Pontianak Barat', kode_desa: '001', nama_desa: 'Pal Lima', kode_sls: '00300', nama_sls: 'RT 004 / RW 005', nks: '25011', pml_id: 'PEG-06', pml_nama: 'Alwi Rusmadi', ppl_idx: 3, kode_pml: '04' },
-  { triwulan: 3, kode_kec: '040', nama_kec: 'Pontianak Utara', kode_desa: '005', nama_desa: 'Siantan Hulu', kode_sls: '00500', nama_sls: 'RT 005 / RW 002', nks: '35011', pml_id: 'PEG-18', pml_nama: 'Fatmawati, SST', ppl_idx: 4, kode_pml: '05' },
-  { triwulan: 4, kode_kec: '060', nama_kec: 'Pontianak Tenggara', kode_desa: '002', nama_desa: 'Bansir Laut', kode_sls: '00600', nama_sls: 'RT 002 / RW 004', nks: '45011', pml_id: 'PEG-09', pml_nama: 'Ati Agustiana, SST', ppl_idx: 5, kode_pml: '06' }
+  { triwulan: 3, kode_kec: '040', nama_kec: 'Pontianak Utara', kode_desa: '004', nama_desa: 'Siantan Hulu', kode_sls: '00500', nama_sls: 'RT 005 / RW 002', nks: '35011', pml_id: 'PEG-18', pml_nama: 'Fatmawati, SST', ppl_idx: 4, kode_pml: '05' },
+  { triwulan: 4, kode_kec: '011', nama_kec: 'Pontianak Tenggara', kode_desa: '003', nama_desa: 'Bansir Laut', kode_sls: '00600', nama_sls: 'RT 002 / RW 004', nks: '45011', pml_id: 'PEG-09', pml_nama: 'Ati Agustiana, SST', ppl_idx: 5, kode_pml: '06' }
 ];
 
 function pad3(n) {

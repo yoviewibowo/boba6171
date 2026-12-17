@@ -51,7 +51,6 @@ const HEADERS = {
 
 const INITIAL_PEGAWAI = [
   ['PEG-01', 'Ade Rahmah Nurhidayah, SST', 'ade.nurhidayah', 'NWAS', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['PEG-02', 'Agus Purwanto, SST, M.A', 'agus.purwanto', 'TB', 'VIEWER', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-03', 'Agustina, SE', 'agustina.una', 'PRODUKSI', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-04', 'Aisya Sabrina, SST', 'aisya.sabrina', 'PRODUKSI', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-05', 'Alfian Syamsurizal, S.Tr.Stat.', 'alfiansrz', 'SOSIAL', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
@@ -64,7 +63,6 @@ const INITIAL_PEGAWAI = [
   ['PEG-12', 'Barry Lamhot Sihite S.Tr.Stat.', 'barry.lamhot', 'DISTRIBUSI', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-13', 'Dhafa Nabila Adilya A.Md.Stat.', 'dhafanabila.dly', 'TU', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-14', 'Dody Saputro SST, M.Si.', 'dody_s', 'KEPALA', 'VIEWER', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['PEG-15', 'Doni Septian SST', 'doni.septian', 'TB', 'VIEWER', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-16', 'Elsada Lavenia Panggabean, A.Md.Kb.N.', 'elsada.lavenia', 'TU', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-17', 'Fadiyah Hidayah A.Md.Stat.', 'fadiyah.hidayah', 'DISTRIBUSI', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-18', 'Fatmawati, SST', 'fatmawati', 'NWAS', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
@@ -80,7 +78,6 @@ const INITIAL_PEGAWAI = [
   ['PEG-28', 'Saskia Khairunnisa S.Tr.Stat.', 'saskia.khairunnisa', 'NWAS', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-29', 'Siti Fenisha Indah Puteri, S.Tr.Stat.', 'sitifenisha', 'SOSIAL', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-30', 'Sri Hartati, SE', 'sri.hartati', 'PRODUKSI', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
-  ['PEG-31', 'Tommy Priyatna, SE, ME', 'tommy', 'DISTRIBUSI', 'PML', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-32', 'Yovi Iswanto Wibowo, S.Tr.Stat.', 'yovi.wibowo', 'IPDS', 'ADMIN_IPDS', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-33', 'Yuarma Angguning Rani, A.Md.', 'yuarma', 'DISTRIBUSI', 'PENGOLAH', BOBA_CONFIG.DEFAULT_PIN, true],
   ['PEG-34', 'Yuni Sriwinarni', 'sriwinarni', 'IPDS', 'ADMIN_IPDS', BOBA_CONFIG.DEFAULT_PIN, true],
@@ -98,7 +95,7 @@ function setupInitialSheets() {
     if (sh.getLastRow() === 0) {
       sh.appendRow(HEADERS[name]);
       sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, HEADERS[name].length).setFontWeight('bold').setBackground('#00589C').setFontColor('#FFFFFF');
+      sh.getRange(1, 1, 1, HEADERS[name].length).setFontWeight('bold').setBackground('#4A2B18').setFontColor('#FFFFFF');
     }
   });
 
@@ -130,7 +127,7 @@ function setupInitialSheets() {
   ];
   rekap.appendRow(rekapHeader);
   rekap.setFrozenRows(1);
-  rekap.getRange(1, 1, 1, rekapHeader.length).setFontWeight('bold').setBackground('#00589C').setFontColor('#FFFFFF');
+  rekap.getRange(1, 1, 1, rekapHeader.length).setFontWeight('bold').setBackground('#4A2B18').setFontColor('#FFFFFF');
 
   const formulaRows = [];
   for (let tw = 1; tw <= 4; tw++) {

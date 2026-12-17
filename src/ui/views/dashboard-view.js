@@ -1,6 +1,7 @@
 import { DOC_TYPES, DOC_TYPE_META, DOC_STATUSES, TRIWULAN_META } from '../../constants.js';
 import { computeSummary, detectAnomalies, computeBreakdowns } from '../../domain/analytics.js';
 import { escapeHtml } from '../../utils/format.js';
+import { iconSvg } from '../icons.js';
 
 function pct(part, total) {
   if (!total) return '0%';
@@ -43,20 +44,36 @@ export function renderDashboardView(state) {
     <section aria-labelledby="dash-title">
       <div class="section-head">
         <div>
-          <h2 id="dash-title" class="section-title">Dashboard Monitoring Batching Dokumen</h2>
+          <h2 id="dash-title" class="section-title">
+            ${iconSvg('dashboard', 22)}
+            <span>Dashboard Monitoring Batching Dokumen</span>
+          </h2>
           <p class="section-sub">${escapeHtml(twInfo)}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" data-tab="workbench">Buka Workbench Batching</button>
-          <button type="button" class="btn" data-tab="matrix">Lihat Matriks Per Ruta</button>
+          <button type="button" class="btn btn-primary" data-tab="workbench">${iconSvg('workbench', 15)} Buka Workbench Batching</button>
+          <button type="button" class="btn" data-tab="matrix">${iconSvg('matrix', 15)} Lihat Matriks Per Ruta</button>
         </div>
       </div>
 
+      <div class="boba-flow-strip" aria-label="Alur tahap dokumen BOBA 6171">
+        <div class="boba-flow-steps">
+          <span class="flow-chip tone-neutral"><span class="pearl-dot pearl-neutral" aria-hidden="true"></span> Belum Masuk (${summary.overall[DOC_STATUSES.BELUM_MASUK]})</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-chip tone-info"><span class="pearl-dot pearl-info" aria-hidden="true"></span> Diterima Admin IPDS (${summary.overall[DOC_STATUSES.DITERIMA_ADMIN]})</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-chip tone-warning"><span class="pearl-dot pearl-warning" aria-hidden="true"></span> Di Pengolah (${summary.overall[DOC_STATUSES.DISERAHKAN_PENGOLAH]})</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-chip tone-success"><span class="pearl-dot pearl-success" aria-hidden="true"></span> Selesai Entri (${summary.overall[DOC_STATUSES.SELESAI_ENTRI]})</span>
+        </div>
+        <span class="flow-chip tone-danger"><span class="pearl-dot pearl-danger" aria-hidden="true"></span> Konfirmasi PML: ${summary.overall[DOC_STATUSES.PERLU_KONFIRMASI]}</span>
+      </div>
+
       <div class="grid-kpi">
-        <div class="kpi-card">
+        <div class="kpi-card is-hero">
           <div class="kpi-top">
             <span class="kpi-label">Target Ruta Aktif</span>
-            <span class="badge tone-info mono">6171</span>
+            <span class="brand-code">6171</span>
           </div>
           <div class="kpi-value">${summary.totalRutaAktif}</div>
           <div class="kpi-sub">Total dokumen terlacak: <strong class="mono">${summary.overall.total}</strong></div>
@@ -71,7 +88,7 @@ export function renderDashboardView(state) {
             <div class="kpi-card">
               <div class="kpi-top">
                 <span class="kpi-label">${escapeHtml(meta.label)}</span>
-                <span class="badge tone-neutral mono">${escapeHtml(dt)}</span>
+                <span class="badge tone-info mono">${iconSvg('doc', 12)} ${escapeHtml(dt)}</span>
               </div>
               <div class="kpi-value">${c.receivedOrBeyond}<span style="font-size:0.95rem;color:var(--text-muted);font-weight:500;"> / ${c.total}</span></div>
               ${barHtml(c)}
@@ -83,13 +100,16 @@ export function renderDashboardView(state) {
         }).join('')}
       </div>
 
-      <div class="card" style="margin-bottom:16px;">
+      <div class="card" style="margin-bottom:18px;">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Peringatan Kepatuhan Pedoman SPKRT 2027 (Buku 3 &amp; Buku 4)</h3>
+            <h3 class="card-title">${iconSvg('alert', 17)} Peringatan Kepatuhan Pedoman SPKRT 2027 (Buku 3 &amp; Buku 4)</h3>
             <p class="section-sub">Memantau pasangan dokumen LK–S, kesiapan tabel rekap BL-1 &amp; BL-2, serta retur konfirmasi PML.</p>
           </div>
-          <span class="badge ${totalAlerts > 0 ? 'tone-warning' : 'tone-success'}">${totalAlerts} catatan aktif</span>
+          <span class="badge ${totalAlerts > 0 ? 'tone-warning' : 'tone-success'}">
+            <span class="pearl-dot ${totalAlerts > 0 ? 'pearl-warning' : 'pearl-success'}" aria-hidden="true"></span>
+            ${totalAlerts} catatan aktif
+          </span>
         </div>
 
         <div class="grid-3" style="margin-bottom:0;">
@@ -103,7 +123,7 @@ export function renderDashboardView(state) {
                       .map(
                         (a) => `
                         <div class="alert-item">
-                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                             <strong class="mono">NKS ${escapeHtml(a.nks)} / NUS ${escapeHtml(a.nus)}</strong>
                             <button type="button" class="btn btn-sm" data-jump-nks="${escapeHtml(a.nks)}">Buka</button>
                           </div>
@@ -117,7 +137,7 @@ export function renderDashboardView(state) {
           </div>
 
           <div>
-            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--bps-blue-dark);">Rekap BL-1 &amp; BL-2 Belum Siap (${anomalies.blRekapPending.length})</h4>
+            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-info-fg);">Rekap BL-1 &amp; BL-2 Belum Siap (${anomalies.blRekapPending.length})</h4>
             <div class="alert-list">
               ${
                 anomalies.blRekapPending.length === 0
@@ -126,7 +146,7 @@ export function renderDashboardView(state) {
                       .map(
                         (a) => `
                         <div class="alert-item">
-                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                             <strong class="mono">NKS ${escapeHtml(a.nks)} / NUS ${escapeHtml(a.nus)}</strong>
                             <button type="button" class="btn btn-sm" data-jump-nks="${escapeHtml(a.nks)}">Buka</button>
                           </div>
@@ -149,7 +169,7 @@ export function renderDashboardView(state) {
                       .map(
                         (a) => `
                         <div class="alert-item">
-                          <div style="display:flex;justify-content:space-between;gap:6px;">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                             <strong class="mono">${escapeHtml(a.jenis_dok)} · NKS ${escapeHtml(a.nks)}/${escapeHtml(a.nus)}</strong>
                             <button type="button" class="btn btn-sm" data-open-doc="${escapeHtml(a.doc_id)}">Detail</button>
                           </div>
@@ -167,16 +187,16 @@ export function renderDashboardView(state) {
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Rekap Progres per Kecamatan (Kota Pontianak)</h3>
+            <h3 class="card-title">${iconSvg('mapPin', 17)} Rekap Progres per Kecamatan (Kota Pontianak)</h3>
           </div>
-          <div class="table-wrap">
+          <div class="table-wrap table-compact">
             <table>
               <thead>
                 <tr>
                   <th>Kecamatan</th>
-                  <th>Ruta Aktif</th>
+                  <th>Ruta</th>
                   <th>Masuk / Proses</th>
-                  <th>Selesai Entri</th>
+                  <th>Selesai</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,7 +210,7 @@ export function renderDashboardView(state) {
                             <td><span class="mono" style="color:var(--text-muted);">${escapeHtml(k.kode_kec)}</span> <strong>${escapeHtml(k.nama_kec)}</strong></td>
                             <td class="mono">${k.rutaCount}</td>
                             <td>
-                              <div style="display:flex;align-items:center;gap:8px;">
+                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                                 <span class="mono">${k.receivedOrBeyond}/${k.total}</span>
                                 <span class="badge tone-info">${pct(k.receivedOrBeyond, k.total)}</span>
                               </div>
@@ -207,15 +227,15 @@ export function renderDashboardView(state) {
 
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Rekap per PML &amp; Beban Petugas Pengolahan</h3>
+            <h3 class="card-title">${iconSvg('users', 17)} Rekap per PML &amp; Beban Petugas Pengolahan</h3>
           </div>
-          <div class="table-wrap" style="margin-bottom:12px;">
+          <div class="table-wrap table-compact" style="margin-bottom:12px;">
             <table>
               <thead>
                 <tr>
                   <th>PML (Pegawai Organik)</th>
                   <th>Ruta</th>
-                  <th>Diterima+</th>
+                  <th>Masuk+</th>
                   <th>Retur</th>
                 </tr>
               </thead>
@@ -235,13 +255,13 @@ export function renderDashboardView(state) {
             </table>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-wrap table-compact">
             <table>
               <thead>
                 <tr>
                   <th>Petugas Pengolahan</th>
-                  <th>Total Diterima</th>
-                  <th>Sedang Entri</th>
+                  <th>Diterima</th>
+                  <th>Entri</th>
                   <th>Selesai</th>
                 </tr>
               </thead>
