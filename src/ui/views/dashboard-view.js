@@ -75,10 +75,16 @@ export function renderDashboardView(state) {
             <span class="kpi-label">Target Ruta Aktif</span>
             <span class="brand-code">6171</span>
           </div>
-          <div class="kpi-value">${summary.totalRutaAktif}</div>
-          <div class="kpi-sub">Total dokumen terlacak: <strong class="mono">${summary.overall.total}</strong></div>
+          <div>
+            <div class="kpi-value">${summary.totalRutaAktif}</div>
+            <div class="kpi-sub">Total dokumen terlacak: <strong class="mono">${summary.overall.total}</strong></div>
+          </div>
           ${barHtml(summary.overall)}
-          <div class="kpi-sub">Masuk/proses: <strong>${pct(summary.overall.receivedOrBeyond, summary.overall.total)}</strong> · Selesai: <strong>${pct(summary.overall[DOC_STATUSES.SELESAI_ENTRI], summary.overall.total)}</strong></div>
+          <div class="kpi-stats-row">
+            <div class="kpi-stat"><span class="kpi-stat-label">Masuk+</span><span class="kpi-stat-val">${pct(summary.overall.receivedOrBeyond, summary.overall.total)}</span></div>
+            <div class="kpi-stat"><span class="kpi-stat-label">Selesai</span><span class="kpi-stat-val">${pct(summary.overall[DOC_STATUSES.SELESAI_ENTRI], summary.overall.total)}</span></div>
+            <div class="kpi-stat"><span class="kpi-stat-label">Retur</span><span class="kpi-stat-val">${summary.overall[DOC_STATUSES.PERLU_KONFIRMASI]}</span></div>
+          </div>
         </div>
 
         ${DOC_TYPES.map((dt) => {
@@ -90,10 +96,15 @@ export function renderDashboardView(state) {
                 <span class="kpi-label">${escapeHtml(meta.label)}</span>
                 <span class="badge tone-info mono">${iconSvg('doc', 12)} ${escapeHtml(dt)}</span>
               </div>
-              <div class="kpi-value">${c.receivedOrBeyond}<span style="font-size:0.95rem;color:var(--text-muted);font-weight:500;"> / ${c.total}</span></div>
+              <div>
+                <div class="kpi-value">${c.receivedOrBeyond}<span style="font-size:0.95rem;color:var(--text-muted);font-weight:500;"> / ${c.total}</span></div>
+                <div class="kpi-sub">${escapeHtml(meta.desc)}</div>
+              </div>
               ${barHtml(c)}
-              <div class="kpi-sub">
-                Admin: <strong>${c[DOC_STATUSES.DITERIMA_ADMIN]}</strong> · Pengolah: <strong>${c[DOC_STATUSES.DISERAHKAN_PENGOLAH]}</strong> · Selesai: <strong>${c[DOC_STATUSES.SELESAI_ENTRI]}</strong>
+              <div class="kpi-stats-row">
+                <div class="kpi-stat"><span class="kpi-stat-label">Admin</span><span class="kpi-stat-val">${c[DOC_STATUSES.DITERIMA_ADMIN]}</span></div>
+                <div class="kpi-stat"><span class="kpi-stat-label">Pengolah</span><span class="kpi-stat-val">${c[DOC_STATUSES.DISERAHKAN_PENGOLAH]}</span></div>
+                <div class="kpi-stat"><span class="kpi-stat-label">Selesai</span><span class="kpi-stat-val">${c[DOC_STATUSES.SELESAI_ENTRI]}</span></div>
               </div>
             </div>
           `;
@@ -113,8 +124,11 @@ export function renderDashboardView(state) {
         </div>
 
         <div class="grid-3" style="margin-bottom:0;">
-          <div>
-            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-warning-fg);">Anomali Pasangan LK–S (${anomalies.lkSMismatch.length})</h4>
+          <div class="alert-col">
+            <h4 class="alert-col-head" style="color:var(--status-warning-fg);">
+              <span>Anomali Pasangan LK–S</span>
+              <span class="badge tone-warning mono">${anomalies.lkSMismatch.length}</span>
+            </h4>
             <div class="alert-list">
               ${
                 anomalies.lkSMismatch.length === 0
@@ -136,8 +150,11 @@ export function renderDashboardView(state) {
             </div>
           </div>
 
-          <div>
-            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-info-fg);">Rekap BL-1 &amp; BL-2 Belum Siap (${anomalies.blRekapPending.length})</h4>
+          <div class="alert-col">
+            <h4 class="alert-col-head" style="color:var(--status-info-fg);">
+              <span>Rekap BL-1 &amp; BL-2 Belum Siap</span>
+              <span class="badge tone-info mono">${anomalies.blRekapPending.length}</span>
+            </h4>
             <div class="alert-list">
               ${
                 anomalies.blRekapPending.length === 0
@@ -159,8 +176,11 @@ export function renderDashboardView(state) {
             </div>
           </div>
 
-          <div>
-            <h4 style="margin:0 0 8px;font-size:0.84rem;color:var(--status-danger-fg);">Retur / Perlu Konfirmasi PML (${anomalies.returPending.length})</h4>
+          <div class="alert-col">
+            <h4 class="alert-col-head" style="color:var(--status-danger-fg);">
+              <span>Retur / Perlu Konfirmasi PML</span>
+              <span class="badge tone-danger mono">${anomalies.returPending.length}</span>
+            </h4>
             <div class="alert-list">
               ${
                 anomalies.returPending.length === 0

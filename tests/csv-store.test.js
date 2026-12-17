@@ -62,10 +62,11 @@ test('Task3: exportStatusCsv & exportLogsCsv escape commas and neutralize Excel 
 import { DemoStore, GasApiClient, createApiClient } from '../src/services/api-client.js';
 
 test('Task4: DemoStore persists mutations in localStorage and resetDemo restores baseline', async () => {
-  localStorage.removeItem('boba6171_demo_db_v2');
+  localStorage.removeItem('boba6171_demo_db_v3');
   const store1 = new DemoStore();
   const boot1 = await store1.bootstrap('ALL');
   assert.equal(boot1.pegawai.length, 34);
+  assert.equal(boot1.mitra.length, 8);
 
   const actor = boot1.pegawai.find((p) => p.peran_boba === 'ADMIN_IPDS');
   const res = await store1.batchAction({
@@ -176,4 +177,28 @@ test('FinalFix2: DemoStore upsertRutaBulk preserves DIGANTI status when updating
   assert.equal(res.ok, true);
   const row = res.rutas.find((r) => r.id_ruta === 'TW1-15011-004');
   assert.equal(row.status_sampel, 'DIGANTI', 'CSV upsert must not silently reactivate a DIGANTI row');
+});
+
+test('Mitra: DemoStore upsertMitra adds new Mitra Statistik and toggles aktif status', async () => {
+  const store = new DemoStore();
+  await store.resetDemo();
+  const added = await store.upsertMitra({
+    mitra: { nama: 'Andi Gunawan', username: 'andi.mitra', sobat_id: '61710199' }
+  });
+  assert.equal(added.ok, true);
+  assert.equal(added.mitra.length, 9);
+  const newMitra = added.mitra.find((m) => m.username === 'andi.mitra');
+  assert.ok(newMitra && newMitra.id_mitra.startsWith('MTR-'));
+  assert.equal(newMitra.aktif, true);
+
+  let dupErr = null;
+  try {
+    await store.upsertMitra({ mitra: { nama: 'Duplikat', username: 'yovi.wibowo' } });
+  } catch (err) {
+    dupErr = err;
+  }
+  assert.ok(dupErr, 'Duplicate username across organik and mitra must be rejected');
+
+  const toggled = await store.upsertMitra({ mitra: { id_mitra: newMitra.id_mitra, aktif: false } });
+  assert.equal(toggled.mitra.find((m) => m.id_mitra === newMitra.id_mitra).aktif, false);
 });

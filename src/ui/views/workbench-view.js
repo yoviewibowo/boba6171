@@ -71,15 +71,35 @@ export function renderWorkbenchView(state) {
   const isHandover = selectedAksi === ACTIONS.SERAH_PENGOLAH;
   const isReturn = selectedAksi === ACTIONS.RETUR_PML;
 
-  const counterpartyList = isReceive || isReturn
+  const activeMitra = (state.mitra || []).filter((m) => m.aktif);
+  const orgCounterpartyList = isReceive || isReturn
     ? pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PML || p.peran_boba === ROLES.ADMIN_IPDS))
     : pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));
 
   const defaultCounterparty =
     workbench.counterparty ||
     ((isReceive || isReturn) ? visibleRutas[0]?.pml_nama : '') ||
-    counterpartyList[0]?.nama ||
+    (isHandover && activeMitra.length > 0 ? activeMitra[0].nama : '') ||
+    orgCounterpartyList[0]?.nama ||
     '';
+
+  const counterpartyOptionsHtml =
+    isHandover && activeMitra.length > 0
+      ? `
+        <optgroup label="Mitra Statistik — Petugas Pengolahan (${activeMitra.length})">
+          ${activeMitra
+            .map((m) => `<option value="${escapeHtml(m.nama)}" ${m.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(m.nama)} (Mitra)</option>`)
+            .join('')}
+        </optgroup>
+        <optgroup label="Pegawai Organik (Pendamping / Pengolah)">
+          ${orgCounterpartyList
+            .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`)
+            .join('')}
+        </optgroup>
+      `
+      : orgCounterpartyList
+          .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`)
+          .join('');
 
   return `
     <section aria-labelledby="wb-title">
@@ -125,11 +145,11 @@ export function renderWorkbenchView(state) {
             .join('')}
         </div>
 
-        <div class="form-grid">
+        <div class="wb-filter-fields">
           <div class="field">
             <label for="wb-nks">Filter NKS / SLS</label>
             <select id="wb-nks" data-wb-filter="nksKey">
-              <option value="">Semua NKS pada Triwulan Aktif</option>
+              <option value="">Semua NKS (Triwulan Aktif)</option>
               ${nksList
                 .map((n) => `<option value="${escapeHtml(n.key)}" ${filterNks === n.key ? 'selected' : ''}>${escapeHtml(n.label)}</option>`)
                 .join('')}
@@ -139,27 +159,24 @@ export function renderWorkbenchView(state) {
           <div class="field">
             <label for="wb-doctype">Jenis Dokumen</label>
             <select id="wb-doctype" data-wb-filter="docType">
-              <option value="ALL" ${filterDocType === 'ALL' ? 'selected' : ''}>Semua Dokumen (BL-1, BL-2, BL-3, LK, S)</option>
+              <option value="ALL" ${filterDocType === 'ALL' ? 'selected' : ''}>Semua Dokumen (BL-1 s.d. S)</option>
               ${DOC_TYPES.map(
                 (dt) => `<option value="${dt}" ${filterDocType === dt ? 'selected' : ''}>${escapeHtml(dt)}</option>`
               ).join('')}
             </select>
           </div>
+        </div>
 
-          <div class="field" style="justify-content:flex-end;">
-            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:8px 0;">
-              <input type="checkbox" data-wb-check-filter="onlyEligible" ${onlyEligible ? 'checked' : ''} />
-              Hanya tampilkan ruta yang siap diproses aksi ini
-            </label>
-          </div>
-
-          <div class="field" style="justify-content:flex-end;">
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm" data-action="wb-select-all" data-eligible-count="${eligibleKeysInView.length}">
-                Pilih Semua Siap (${eligibleKeysInView.length})
-              </button>
-              <button type="button" class="btn btn-sm" data-action="wb-clear-selection">Bersihkan</button>
-            </div>
+        <div class="wb-filter-actions">
+          <label class="check-label">
+            <input type="checkbox" data-wb-check-filter="onlyEligible" ${onlyEligible ? 'checked' : ''} />
+            Hanya tampilkan ruta yang siap diproses aksi ini
+          </label>
+          <div class="wb-action-btns">
+            <button type="button" class="btn btn-sm" data-action="wb-select-all" data-eligible-count="${eligibleKeysInView.length}">
+              Pilih Semua Siap (${eligibleKeysInView.length})
+            </button>
+            <button type="button" class="btn btn-sm" data-action="wb-clear-selection">Bersihkan</button>
           </div>
         </div>
       </div>
@@ -204,7 +221,10 @@ export function renderWorkbenchView(state) {
                                         <input type="checkbox" data-wb-doc="${escapeHtml(d.doc_id)}" ${checked ? 'checked' : ''} />
                                         <span class="badge tone-${stMeta.tone}" style="font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>
                                       </label>`
-                                    : `<span class="badge tone-${stMeta.tone}" style="opacity:0.65;font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>`
+                                    : `
+                                      <span class="wb-doc-locked">
+                                        <span class="badge tone-${stMeta.tone}" style="opacity:0.7;font-size:0.68rem;">${escapeHtml(stMeta.short)}</span>
+                                      </span>`
                                 }
                               </td>`;
                           })
@@ -230,9 +250,7 @@ export function renderWorkbenchView(state) {
                 <div class="field" style="min-width:230px;">
                   <label for="wb-counterparty">${escapeHtml(ACTION_META[selectedAksi].targetLabel)}</label>
                   <select id="wb-counterparty" name="counterparty">
-                    ${counterpartyList
-                      .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === defaultCounterparty ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`)
-                      .join('')}
+                    ${counterpartyOptionsHtml}
                   </select>
                 </div>`
               : ''

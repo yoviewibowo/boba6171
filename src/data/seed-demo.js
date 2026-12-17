@@ -1,5 +1,6 @@
 import { DOC_TYPES, DOC_STATUSES, ACTIONS } from '../constants.js';
 import { SEED_PEGAWAI } from './seed-pegawai.js';
+import { SEED_MITRA } from './seed-mitra.js';
 
 const KRT_SAMPLES = [
   'Hendra Wijaya', 'Siti Aminah', 'Budi Santoso', 'Nurhayati', 'Rudi Hartono',
@@ -53,6 +54,7 @@ function makeEmptyDoc(ruta, jenisDok, aktif = true) {
 
 export function createDemoDataset() {
   const pegawai = SEED_PEGAWAI.map((p) => ({ ...p }));
+  const mitra = SEED_MITRA.map((m) => ({ ...m }));
   const rutas = [];
   const docs = [];
   const logs = [];
@@ -228,7 +230,7 @@ export function createDemoDataset() {
           batchTerima: 'RCV-TW1-20270212-001',
           tglSerah: '2027-02-13 09:00:00',
           adminSerah: 'Yovi Iswanto Wibowo, S.Tr.Stat.',
-          pengolah: 'Saskia Khairunnisa S.Tr.Stat.',
+          pengolah: 'Rendra Pratama',
           batchSerah: 'DST-TW1-20270213-001',
           tglSelesai: '2027-02-15 15:20:00'
         }, replacement);
@@ -240,7 +242,7 @@ export function createDemoDataset() {
           batchTerima: 'RCV-TW1-20270303-001',
           tglSerah: '2027-03-04 08:45:00',
           adminSerah: 'Nurul Nimah S.Tr.Stat.',
-          pengolah: 'Saskia Khairunnisa S.Tr.Stat.',
+          pengolah: 'Rendra Pratama',
           batchSerah: 'DST-TW1-20270304-001',
           tglSelesai: '2027-03-06 14:10:00'
         }, replacement);
@@ -257,7 +259,7 @@ export function createDemoDataset() {
           batchTerima: 'RCV-TW1-20270203-001',
           tglSerah: '2027-02-04 10:00:00',
           adminSerah: 'Nurul Nimah S.Tr.Stat.',
-          pengolah: 'Siti Fenisha Indah Puteri, S.Tr.Stat.',
+          pengolah: 'Siti Rahmawati',
           batchSerah: 'DST-TW1-20270204-001',
           tglSelesai: '2027-02-06 16:00:00'
         }, ruta);
@@ -269,7 +271,7 @@ export function createDemoDataset() {
           batchTerima: 'RCV-TW1-20270303-002',
           tglSerah: '2027-03-04 09:15:00',
           adminSerah: 'Yovi Iswanto Wibowo, S.Tr.Stat.',
-          pengolah: 'Fadiyah Hidayah A.Md.Stat.',
+          pengolah: 'Faisal Akbar',
           batchSerah: 'DST-TW1-20270304-002',
           tglSelesai: '2027-03-07 13:30:00'
         }, ruta);
@@ -282,7 +284,7 @@ export function createDemoDataset() {
             batchTerima: 'RCV-TW1-20270329-001',
             tglSerah: '2027-03-30 08:30:00',
             adminSerah: 'Bagus Almahenzar  S.Tr.Stat.',
-            pengolah: 'Yuarma Angguning Rani, A.Md.',
+            pengolah: 'Novianti Putri',
             batchSerah: 'DST-TW1-20270330-001'
           }, ruta);
           addStage(rutaDocs[4], {
@@ -293,7 +295,7 @@ export function createDemoDataset() {
             batchTerima: 'RCV-TW1-20270329-001',
             tglSerah: '2027-03-30 08:30:00',
             adminSerah: 'Bagus Almahenzar  S.Tr.Stat.',
-            pengolah: 'Yuarma Angguning Rani, A.Md.',
+            pengolah: 'Novianti Putri',
             batchSerah: 'DST-TW1-20270330-001'
           }, ruta);
         } else if (i === 7) {
@@ -315,7 +317,7 @@ export function createDemoDataset() {
           batchTerima: 'RCV-TW1-20270204-001',
           tglSerah: '2027-02-05 11:00:00',
           adminSerah: 'Yuni Sriwinarni',
-          pengolah: 'Dhafa Nabila Adilya A.Md.Stat.',
+          pengolah: 'Wahyu Hidayat',
           batchSerah: 'DST-TW1-20270205-001',
           tglSelesai: '2027-02-08 15:45:00'
         }, ruta);
@@ -337,7 +339,7 @@ export function createDemoDataset() {
             batchTerima: 'RCV-TW1-20270303-003',
             tglSerah: '2027-03-05 09:20:00',
             adminSerah: 'Bagus Almahenzar  S.Tr.Stat.',
-            pengolah: 'Hadis Silvia',
+            pengolah: 'Dina Marlina',
             batchSerah: 'DST-TW1-20270305-001',
             tglSelesai: '2027-03-08 11:10:00'
           }, ruta);
@@ -389,5 +391,5 @@ export function createDemoDataset() {
   }
 
   logs.sort((a, b) => b.timestamp_server.localeCompare(a.timestamp_server));
-  return { pegawai, rutas, docs, logs };
+  return { pegawai, mitra, rutas, docs, logs };
 }

@@ -64,6 +64,7 @@ const state = {
   triwulan: 1,
   activeTab: 'dashboard',
   pegawai: [],
+  mitra: [],
   rutas: [],
   docs: [],
   logs: [],
@@ -148,6 +149,7 @@ async function loadData() {
     }
     const res = await client.bootstrap({ token: state.token, triwulan: 'ALL' });
     state.pegawai = res.pegawai || [];
+    state.mitra = res.mitra || [];
     state.rutas = res.rutas || [];
     state.docs = res.docs || [];
     state.logs = res.logs || [];
@@ -155,11 +157,13 @@ async function loadData() {
   } else {
     const res = await client.bootstrap('ALL');
     state.pegawai = res.pegawai || [];
+    state.mitra = res.mitra || [];
     state.rutas = res.rutas || [];
     state.docs = res.docs || [];
     state.logs = res.logs || [];
+    const allDemoAccounts = [...state.pegawai, ...state.mitra];
     state.user =
-      state.pegawai.find((p) => p.id_pegawai === state.demoUserId) ||
+      allDemoAccounts.find((p) => p.id_pegawai === state.demoUserId) ||
       state.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS) ||
       state.pegawai[0] ||
       null;
@@ -201,7 +205,7 @@ function render() {
     const doc = state.docs.find((d) => d.doc_id === state.activeDrawerDocId);
     const ruta = doc ? state.rutas.find((r) => r.id_ruta === doc.id_ruta) : null;
     if (doc && ruta) {
-      drawerHtml = renderDocDrawer({ ruta, doc, user: state.user, allPegawai: state.pegawai });
+      drawerHtml = renderDocDrawer({ ruta, doc, user: state.user, allPegawai: state.pegawai, allMitra: state.mitra });
     }
   }
 
@@ -214,6 +218,7 @@ function render() {
       triwulan: state.triwulan,
       activeTab: state.activeTab,
       pegawaiList: state.pegawai,
+      mitraList: state.mitra,
       anomalyCount
     })}
     <main id="main-content" class="main-wrap ${state.activeReceipt ? 'no-print' : ''}">
@@ -413,6 +418,29 @@ appEl.addEventListener('click', async (e) => {
     return;
   }
 
+  const toggleMitraBtn = e.target.closest('[data-toggle-mitra]');
+  if (toggleMitraBtn) {
+    const id_mitra = toggleMitraBtn.dataset.toggleMitra;
+    const current = state.mitra.find((m) => m.id_mitra === id_mitra);
+    if (!current) return;
+    try {
+      const res = await getClient().upsertMitra({
+        token: state.token,
+        mitra: { id_mitra, aktif: !current.aktif }
+      });
+      if (state.mode === 'demo') {
+        state.mitra = res.mitra;
+      } else {
+        await loadData();
+      }
+      showToast(`Status Mitra ${current.nama} diubah menjadi ${!current.aktif ? 'Aktif' : 'Nonaktif'}.`, 'success');
+      render();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const actionEl = e.target.closest('[data-action]');
   if (!actionEl) return;
   const act = actionEl.dataset.action;
@@ -467,6 +495,7 @@ appEl.addEventListener('click', async (e) => {
   } else if (act === 'reset-demo') {
     const fresh = await getClient().resetDemo();
     state.pegawai = fresh.pegawai;
+    state.mitra = fresh.mitra || [];
     state.rutas = fresh.rutas;
     state.docs = fresh.docs;
     state.logs = fresh.logs;
@@ -491,7 +520,8 @@ appEl.addEventListener('click', async (e) => {
 appEl.addEventListener('change', async (e) => {
   if (e.target.id === 'demo-user-select') {
     state.demoUserId = e.target.value;
-    state.user = state.pegawai.find((p) => p.id_pegawai === state.demoUserId) || state.user;
+    const allDemoAccounts = [...state.pegawai, ...state.mitra];
+    state.user = allDemoAccounts.find((p) => p.id_pegawai === state.demoUserId) || state.user;
     savePrefs({ ...loadPrefs(), demoUserId: state.demoUserId });
     render();
     showToast(`Akun simulasi: ${state.user?.nama}`, 'info');
@@ -682,6 +712,30 @@ appEl.addEventListener('submit', async (e) => {
     saveLiveSession(null);
     savePrefs({ ...loadPrefs(), mode: 'live', gasUrl: url });
     render();
+    return;
+  }
+
+  if (e.target.id === 'add-mitra-form') {
+    const fd = new FormData(e.target);
+    const nama = String(fd.get('nama') || '').trim();
+    const username = String(fd.get('username') || '').trim().toLowerCase();
+    const sobat_id = String(fd.get('sobat_id') || '').trim();
+    try {
+      const res = await getClient().upsertMitra({
+        token: state.token,
+        mitra: { nama, username, sobat_id, aktif: true }
+      });
+      if (state.mode === 'demo') {
+        state.mitra = res.mitra;
+      } else {
+        await loadData();
+      }
+      e.target.reset();
+      showToast(`Mitra Statistik "${nama}" berhasil ditambahkan.`, 'success');
+      render();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
     return;
   }
 

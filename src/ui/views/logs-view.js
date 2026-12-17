@@ -33,18 +33,20 @@ export function renderLogsView(state) {
       </div>
 
       <div class="toolbar">
-        <div class="field" style="flex:1;min-width:220px;">
-          <label for="log-search">Cari Batch / NKS / Pegawai / KRT</label>
-          <input id="log-search" type="search" data-log-filter="search" value="${escapeHtml(logFilters.search)}" placeholder="Contoh: RCV-TW1, 15011, Yovi, Saskia..." />
-        </div>
-        <div class="field" style="min-width:200px;">
-          <label for="log-aksi">Filter Jenis Aksi</label>
-          <select id="log-aksi" data-log-filter="aksi">
-            <option value="">Semua Aksi</option>
-            ${Object.values(ACTIONS).map(
-              (a) => `<option value="${a}" ${logFilters.aksi === a ? 'selected' : ''}>${escapeHtml(ACTION_META[a].label)}</option>`
-            ).join('')}
-          </select>
+        <div class="toolbar-fields-2">
+          <div class="field">
+            <label for="log-search">Cari Batch / NKS / Pegawai / KRT</label>
+            <input id="log-search" type="search" data-log-filter="search" value="${escapeHtml(logFilters.search)}" placeholder="Contoh: RCV-TW1, 15011, Yovi, Rendra..." />
+          </div>
+          <div class="field">
+            <label for="log-aksi">Filter Jenis Aksi</label>
+            <select id="log-aksi" data-log-filter="aksi">
+              <option value="">Semua Aksi</option>
+              ${Object.values(ACTIONS).map(
+                (a) => `<option value="${a}" ${logFilters.aksi === a ? 'selected' : ''}>${escapeHtml(ACTION_META[a].label)}</option>`
+              ).join('')}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -69,8 +71,8 @@ export function renderLogsView(state) {
                     .map(
                       (l) => `
                       <tr>
-                        <td class="mono" style="white-space:nowrap;">${escapeHtml(l.timestamp_server)}</td>
-                        <td class="mono">${escapeHtml(l.batch_kode)}</td>
+                        <td class="mono col-nowrap">${escapeHtml(l.timestamp_server)}</td>
+                        <td class="mono col-nowrap">${escapeHtml(l.batch_kode)}</td>
                         <td>
                           <span class="badge tone-info mono">${escapeHtml(l.jenis_dok)}</span>
                           <span class="mono">TW${l.triwulan} · ${escapeHtml(l.nks)}/${escapeHtml(l.nus)}</span>

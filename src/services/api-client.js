@@ -1,8 +1,9 @@
 import { createDemoDataset } from '../data/seed-demo.js';
+import { ROLES } from '../constants.js';
 import { applyBatchMutation, createInitialDocsForRuta, replaceSampel } from '../domain/state-machine.js';
 import { formatWibTimestamp, generateBatchCode } from '../utils/format.js';
 
-const DEMO_STORAGE_KEY = 'boba6171_demo_db_v2';
+const DEMO_STORAGE_KEY = 'boba6171_demo_db_v3';
 
 export class DemoStore {
   constructor() {
@@ -15,6 +16,9 @@ export class DemoStore {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.pegawai) && Array.isArray(parsed.rutas) && Array.isArray(parsed.docs)) {
+          if (!Array.isArray(parsed.mitra)) {
+            parsed.mitra = createDemoDataset().mitra;
+          }
           return parsed;
         }
       }
@@ -43,6 +47,7 @@ export class DemoStore {
       ok: true,
       mode: 'demo',
       pegawai: db.pegawai,
+      mitra: db.mitra,
       rutas: db.rutas,
       docs: db.docs,
       logs: db.logs,
@@ -85,6 +90,7 @@ export class DemoStore {
       timestamp: nowStr,
       affectedCount: res.affectedCount,
       pegawai: nextDb.pegawai,
+      mitra: nextDb.mitra,
       rutas: nextDb.rutas,
       docs: nextDb.docs,
       logs: nextDb.logs
@@ -141,7 +147,8 @@ export class DemoStore {
       rutas: nextDb.rutas,
       docs: nextDb.docs,
       logs: nextDb.logs,
-      pegawai: nextDb.pegawai
+      pegawai: nextDb.pegawai,
+      mitra: nextDb.mitra
     };
   }
 
@@ -155,6 +162,50 @@ export class DemoStore {
     return { ok: true, pegawai: nextDb.pegawai };
   }
 
+  async upsertMitra({ mitra }) {
+    const db = this._load();
+    const existingList = Array.isArray(db.mitra) ? db.mitra : [];
+    const targetId = String(mitra?.id_mitra || mitra?.id_pegawai || '').trim();
+
+    if (targetId && existingList.some((m) => m.id_mitra === targetId)) {
+      const nextMitra = existingList.map((m) =>
+        m.id_mitra === targetId ? { ...m, ...mitra, id_mitra: targetId, id_pegawai: targetId } : m
+      );
+      const nextDb = { ...db, mitra: nextMitra };
+      this._save(nextDb);
+      return { ok: true, mitra: nextDb.mitra };
+    }
+
+    const nama = String(mitra?.nama || '').trim();
+    const username = String(mitra?.username || '').trim().toLowerCase();
+    if (!nama || !username) {
+      throw new Error('Nama dan username Mitra Statistik wajib diisi.');
+    }
+    if (existingList.some((m) => m.username.toLowerCase() === username) || db.pegawai.some((p) => p.username.toLowerCase() === username)) {
+      throw new Error(`Username "${username}" sudah digunakan.`);
+    }
+
+    const maxNum = existingList.reduce((max, m) => {
+      const match = String(m.id_mitra || '').match(/(\d+)$/);
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const newId = targetId || `MTR-${String(maxNum + 1).padStart(2, '0')}`;
+    const newRow = {
+      id_mitra: newId,
+      id_pegawai: newId,
+      nama,
+      username,
+      sobat_id: String(mitra?.sobat_id || '').trim(),
+      kategori: 'MITRA',
+      tim: 'MITRA PENGOLAHAN',
+      peran_boba: ROLES.PENGOLAH,
+      aktif: mitra?.aktif !== undefined ? Boolean(mitra.aktif) : true
+    };
+    const nextDb = { ...db, mitra: [...existingList, newRow] };
+    this._save(nextDb);
+    return { ok: true, mitra: nextDb.mitra };
+  }
+
   async resetDemo() {
     const fresh = createDemoDataset();
     this._save(fresh);
@@ -162,6 +213,7 @@ export class DemoStore {
       ok: true,
       mode: 'demo',
       pegawai: fresh.pegawai,
+      mitra: fresh.mitra,
       rutas: fresh.rutas,
       docs: fresh.docs,
       logs: fresh.logs,
@@ -243,6 +295,10 @@ export class GasApiClient {
 
   updatePegawai({ token, pegawai }) {
     return this._post('updatePegawai', { token, pegawai });
+  }
+
+  upsertMitra({ token, mitra }) {
+    return this._post('upsertMitra', { token, mitra });
   }
 
   logout({ token }) {

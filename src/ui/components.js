@@ -18,8 +18,11 @@ export function statusBadgeHtml(status) {
   return `<span class="badge tone-${meta.tone}"><span class="pearl-dot pearl-${meta.tone}" aria-hidden="true"></span>${escapeHtml(meta.label)}</span>`;
 }
 
-export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = [], anomalyCount = 0 }) {
-  const roleLabel = ROLE_META[user?.peran_boba]?.short || user?.peran_boba || 'User';
+export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = [], mitraList = [], anomalyCount = 0 }) {
+  const roleLabel =
+    user?.kategori === 'MITRA'
+      ? 'Mitra Pengolah'
+      : ROLE_META[user?.peran_boba]?.short || user?.peran_boba || 'User';
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
     { id: 'matrix', label: 'Matriks Per Ruta', icon: 'matrix', badge: anomalyCount > 0 ? anomalyCount : 0 },
@@ -33,20 +36,34 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
       ? `
         <div class="user-box">
           <label for="demo-user-select" class="sr-only" style="position:absolute;left:-9999px;">Pilih User Demo</label>
-          <select id="demo-user-select" aria-label="Ganti akun simulasi Demo">
-            ${pegawaiList
-              .map(
-                (p) =>
-                  `<option value="${escapeHtml(p.id_pegawai)}" ${p.id_pegawai === user?.id_pegawai ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(ROLE_META[p.peran_boba]?.short || p.peran_boba)})</option>`
-              )
-              .join('')}
+          <select id="demo-user-select" aria-label="Ganti akun simulasi Demo" title="${escapeHtml(user?.nama || '')}">
+            <optgroup label="Pegawai Organik BPS 6171 (${pegawaiList.length})">
+              ${pegawaiList
+                .map(
+                  (p) =>
+                    `<option value="${escapeHtml(p.id_pegawai)}" ${p.id_pegawai === user?.id_pegawai ? 'selected' : ''}>${escapeHtml(p.nama)}</option>`
+                )
+                .join('')}
+            </optgroup>
+            ${
+              mitraList.length > 0
+                ? `<optgroup label="Mitra Statistik — Pengolah (${mitraList.length})">
+                    ${mitraList
+                      .map(
+                        (m) =>
+                          `<option value="${escapeHtml(m.id_mitra)}" ${m.id_mitra === user?.id_pegawai ? 'selected' : ''}>${escapeHtml(m.nama)}</option>`
+                      )
+                      .join('')}
+                  </optgroup>`
+                : ''
+            }
           </select>
           <span class="role-chip">${escapeHtml(roleLabel)}</span>
         </div>
       `
       : `
         <div class="user-box">
-          <span style="font-size:0.82rem;font-weight:700;padding-left:4px;">${escapeHtml(user?.nama || '')}</span>
+          <span style="font-size:0.82rem;font-weight:700;padding-left:6px;">${escapeHtml(user?.nama || '')}</span>
           <span class="role-chip">${escapeHtml(roleLabel)}</span>
           <button type="button" class="btn btn-sm btn-ghost" data-action="logout">Keluar</button>
         </div>
@@ -184,7 +201,7 @@ export function renderLoginGate({ gasUrl, errorMessage = '', isLoading = false }
   `;
 }
 
-export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
+export function renderDocDrawer({ ruta, doc, user, allPegawai = [], allMitra = [] }) {
   if (!ruta || !doc) return '';
   const docMeta = DOC_TYPE_META[doc.jenis_dok] || { label: doc.jenis_dok, desc: '' };
   const role = user?.peran_boba;
@@ -194,10 +211,21 @@ export function renderDocDrawer({ ruta, doc, user, allPegawai }) {
     .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === ruta.pml_nama ? 'selected' : ''}>${escapeHtml(p.nama)}</option>`)
     .join('');
 
-  const pengolahOptions = allPegawai
-    .filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS))
-    .map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === (doc.pengolah_nama || user?.nama) ? 'selected' : ''}>${escapeHtml(p.nama)}</option>`)
-    .join('');
+  const activeMitra = allMitra.filter((m) => m.aktif);
+  const activeOrgPengolah = allPegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));
+  const selectedPengolah = doc.pengolah_nama || activeMitra[0]?.nama || activeOrgPengolah[0]?.nama || '';
+  const pengolahOptions = `
+    ${
+      activeMitra.length > 0
+        ? `<optgroup label="Mitra Statistik (Petugas Pengolahan)">
+            ${activeMitra.map((m) => `<option value="${escapeHtml(m.nama)}" ${m.nama === selectedPengolah ? 'selected' : ''}>${escapeHtml(m.nama)} (Mitra)</option>`).join('')}
+          </optgroup>`
+        : ''
+    }
+    <optgroup label="Pegawai Organik (Pendamping / Pengolah)">
+      ${activeOrgPengolah.map((p) => `<option value="${escapeHtml(p.nama)}" ${p.nama === selectedPengolah ? 'selected' : ''}>${escapeHtml(p.nama)} (${escapeHtml(p.tim)})</option>`).join('')}
+    </optgroup>
+  `;
 
   const rollbackTarget = getAllowedRollbackTarget(doc);
   const canTerima = canPerformAction(role, ACTIONS.TERIMA_ADMIN) && (doc.status === DOC_STATUSES.BELUM_MASUK || doc.status === DOC_STATUSES.PERLU_KONFIRMASI);

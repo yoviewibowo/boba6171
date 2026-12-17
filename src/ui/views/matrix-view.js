@@ -81,53 +81,60 @@ export function renderMatrixView(state) {
       </div>
 
       <div class="toolbar">
-        <div class="field" style="min-width:190px;flex:1;">
-          <label for="f-search">Cari NKS / Nama KRT / PML</label>
-          <input id="f-search" type="search" data-filter="search" value="${escapeHtml(filters.search)}" placeholder="Ketik NKS, nama KRT, atau PML..." />
+        <div class="toolbar-fields">
+          <div class="field">
+            <label for="f-search">Cari NKS / KRT / PML</label>
+            <input id="f-search" type="search" data-filter="search" value="${escapeHtml(filters.search)}" placeholder="Cari NKS, KRT, PML..." />
+          </div>
+          <div class="field">
+            <label for="f-kec">Kecamatan</label>
+            <select id="f-kec" data-filter="kodeKec">
+              <option value="">Semua Kec (6)</option>
+              ${KECAMATAN_PONTIANAK.map(
+                (k) => `<option value="${k.kode}" ${filters.kodeKec === k.kode ? 'selected' : ''}>${k.kode} — ${escapeHtml(k.nama)}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-desa">Kelurahan (${kelurahanList.length})</label>
+            <select id="f-desa" data-filter="kodeDesa">
+              <option value="">Semua Kelurahan</option>
+              ${kelurahanList.map((d) => {
+                const val = `${d.kode_kec}-${d.kode_desa}`;
+                return `<option value="${val}" ${filters.kodeDesa === val ? 'selected' : ''}>${d.kode_desa} — ${escapeHtml(d.nama_desa)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-pml">PML</label>
+            <select id="f-pml" data-filter="pmlNama">
+              <option value="">Semua PML</option>
+              ${pmlSet.map((p) => `<option value="${escapeHtml(p)}" ${filters.pmlNama === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-status">Memiliki Status</label>
+            <select id="f-status" data-filter="docStatus">
+              <option value="">Semua Status</option>
+              ${Object.values(DOC_STATUSES).map(
+                (st) => `<option value="${st}" ${filters.docStatus === st ? 'selected' : ''}>${escapeHtml(STATUS_META[st].label)}</option>`
+              ).join('')}
+            </select>
+          </div>
         </div>
-        <div class="field" style="min-width:165px;">
-          <label for="f-kec">Kecamatan</label>
-          <select id="f-kec" data-filter="kodeKec">
-            <option value="">Semua Kecamatan (6)</option>
-            ${KECAMATAN_PONTIANAK.map(
-              (k) => `<option value="${k.kode}" ${filters.kodeKec === k.kode ? 'selected' : ''}>${k.kode} — ${escapeHtml(k.nama)}</option>`
-            ).join('')}
-          </select>
+        <div class="toolbar-toggles">
+          <div class="toolbar-check-group">
+            <label class="check-label">
+              <input type="checkbox" data-filter-check="onlyAnomalies" ${filters.onlyAnomalies ? 'checked' : ''} />
+              Hanya Anomali/Retur
+            </label>
+            <label class="check-label">
+              <input type="checkbox" data-filter-check="showReplaced" ${filters.showReplaced ? 'checked' : ''} />
+              Tampilkan Sampel Diganti
+            </label>
+          </div>
+          <span class="badge tone-neutral mono">${filteredRutas.length} ruta tampil</span>
         </div>
-        <div class="field" style="min-width:175px;">
-          <label for="f-desa">Kelurahan (${kelurahanList.length})</label>
-          <select id="f-desa" data-filter="kodeDesa">
-            <option value="">Semua Kelurahan</option>
-            ${kelurahanList.map((d) => {
-              const val = `${d.kode_kec}-${d.kode_desa}`;
-              return `<option value="${val}" ${filters.kodeDesa === val ? 'selected' : ''}>${d.kode_desa} — ${escapeHtml(d.nama_desa)}</option>`;
-            }).join('')}
-          </select>
-        </div>
-        <div class="field" style="min-width:185px;">
-          <label for="f-pml">PML</label>
-          <select id="f-pml" data-filter="pmlNama">
-            <option value="">Semua PML</option>
-            ${pmlSet.map((p) => `<option value="${escapeHtml(p)}" ${filters.pmlNama === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="field" style="min-width:155px;">
-          <label for="f-status">Memiliki Status</label>
-          <select id="f-status" data-filter="docStatus">
-            <option value="">Semua Status</option>
-            ${Object.values(DOC_STATUSES).map(
-              (st) => `<option value="${st}" ${filters.docStatus === st ? 'selected' : ''}>${escapeHtml(STATUS_META[st].label)}</option>`
-            ).join('')}
-          </select>
-        </div>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:600;padding:8px 4px;cursor:pointer;">
-          <input type="checkbox" data-filter-check="onlyAnomalies" ${filters.onlyAnomalies ? 'checked' : ''} />
-          Hanya Anomali/Retur
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:600;padding:8px 4px;cursor:pointer;">
-          <input type="checkbox" data-filter-check="showReplaced" ${filters.showReplaced ? 'checked' : ''} />
-          Tampilkan Sampel Diganti
-        </label>
       </div>
 
       ${

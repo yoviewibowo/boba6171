@@ -25,6 +25,6 @@ Aplikasi monitoring *batching* dan serah terima dokumen **Survei Pola Konsumsi R
 
 1. Buat Google Spreadsheet baru bernama `BOBA_6171_DB`.
 2. Buka **Extensions → Apps Script**, tempel isi file `gas/Code.gs`.
-3. Jalankan fungsi `setupInitialSheets` satu kali untuk membuat 5 tab (`Master_Pegawai`, `Master_Ruta`, `Status_Dokumen`, `Log_Batching`, `Rekap_Triwulan`) beserta rumus `COUNTIFS` dan 34 pegawai awal (PIN awal `617100` — segera ubah di sheet `Master_Pegawai`).
+3. Jalankan fungsi `setupInitialSheets` satu kali untuk membuat 6 tab (`Master_Pegawai`, `Master_Mitra`, `Master_Ruta`, `Status_Dokumen`, `Log_Batching`, `Rekap_Triwulan`) beserta rumus `COUNTIFS`, 34 pegawai organik awal, dan 8 mitra pengolahan awal (PIN awal `617100` — segera ubah di sheet `Master_Pegawai` / `Master_Mitra`).
 4. Klik **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*), salin URL `/exec`.
 5. Buka tab **Master & Integrasi** di BOBA 6171, tempel URL `/exec`, uji koneksi (**Ping**), lalu klik **Simpan & Hubungkan ke Live Mode**.
