@@ -1,0 +1,39 @@
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+body {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-size: 11pt;
+}
+
+.topbar,
+.context-bar,
+.no-print,
+.toast-region,
+.backdrop,
+.workbench-bar {
+  display: none !important;
+}
+
+.modal-backdrop {
+  position: static !important;
+  background: transparent !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+.modal-card {
+  max-width: 100% !important;
+  max-height: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
+.receipt-paper {
+  border: none !important;
+  padding: 0 !important;
+}
