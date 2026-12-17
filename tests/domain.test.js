@@ -45,3 +45,178 @@ test('Task1: createDemoDataset initializes 5 active docs per active ruta and inc
     assert.equal(inactiveDocs.length, 5, `Replaced ruta ${ruta.id_ruta} must have 5 inactive docs`);
   }
 });
+
+import { canPerformAction, validateTransition, applyBatchMutation, replaceSampel } from '../src/domain/state-machine.js';
+import { computeSummary, detectAnomalies, computeBreakdowns } from '../src/domain/analytics.js';
+
+test('Task2: role permissions enforce ADMIN_IPDS vs PENGOLAH vs PML/VIEWER', () => {
+  assert.equal(canPerformAction(ROLES.ADMIN_IPDS, ACTIONS.TERIMA_ADMIN), true);
+  assert.equal(canPerformAction(ROLES.ADMIN_IPDS, ACTIONS.SERAH_PENGOLAH), true);
+  assert.equal(canPerformAction(ROLES.ADMIN_IPDS, ACTIONS.KOREKSI), true);
+  assert.equal(canPerformAction(ROLES.PENGOLAH, ACTIONS.SELESAI_ENTRI), true);
+  assert.equal(canPerformAction(ROLES.PENGOLAH, ACTIONS.SERAH_PENGOLAH), false);
+  assert.equal(canPerformAction(ROLES.PML, ACTIONS.TERIMA_ADMIN), false);
+  assert.equal(canPerformAction(ROLES.VIEWER, ACTIONS.TERIMA_ADMIN), false);
+});
+
+test('Task2: normal lifecycle transitions and atomic mixed-status batch rejection (Review Focus #3)', () => {
+  const ds = createDemoDataset();
+  const admin = ds.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS);
+  const pengolah = ds.pegawai.find((p) => p.peran_boba === ROLES.PENGOLAH);
+  const rutaMap = new Map(ds.rutas.map((r) => [r.id_ruta, r]));
+
+  // TW3 NKS 35011 NUS 001 & 002 are BELUM_MASUK
+  const targetA = { id_ruta: 'TW3-35011-001', jenis_dok: 'BL-1' };
+  const targetB = { id_ruta: 'TW3-35011-002', jenis_dok: 'BL-1' };
+
+  const res1 = applyBatchMutation({
+    docs: ds.docs,
+    rutaMap,
+    logs: ds.logs,
+    actor: admin,
+    aksi: ACTIONS.TERIMA_ADMIN,
+    items: [targetA, targetB],
+    pihak_terkait_nama: 'Fatmawati, SST',
+    nowStr: '2027-08-03 09:00:00',
+    batchCode: 'RCV-TW3-20270803-001'
+  });
+  assert.equal(res1.ok, true);
+  assert.equal(res1.affectedCount, 2);
+
+  // Review Focus #3: mixed status (targetA is DITERIMA_ADMIN, targetC is BELUM_MASUK)
+  const targetC = { id_ruta: 'TW3-35011-003', jenis_dok: 'BL-1' };
+  const mixedRes = applyBatchMutation({
+    docs: res1.docs,
+    rutaMap,
+    logs: res1.logs,
+    actor: admin,
+    aksi: ACTIONS.TERIMA_ADMIN,
+    items: [targetA, targetC],
+    pihak_terkait_nama: 'Fatmawati, SST',
+    nowStr: '2027-08-03 09:05:00',
+    batchCode: 'RCV-TW3-20270803-002'
+  });
+  assert.equal(mixedRes.ok, false, 'Mixed batch must fail atomically');
+  const unchangedC = res1.docs.find((d) => d.id_ruta === targetC.id_ruta && d.jenis_dok === 'BL-1');
+  assert.equal(unchangedC.status, DOC_STATUSES.BELUM_MASUK, 'Atomic rejection must leave targetC untouched');
+
+  // Step 2: Serah ke Pengolah -> Step 3: Selesai Entri by PENGOLAH
+  const res2 = applyBatchMutation({
+    docs: res1.docs,
+    rutaMap,
+    logs: res1.logs,
+    actor: admin,
+    aksi: ACTIONS.SERAH_PENGOLAH,
+    items: [targetA],
+    pihak_terkait_nama: pengolah.nama,
+    nowStr: '2027-08-04 10:00:00',
+    batchCode: 'DST-TW3-20270804-001'
+  });
+  assert.equal(res2.ok, true);
+  const res3 = applyBatchMutation({
+    docs: res2.docs,
+    rutaMap,
+    logs: res2.logs,
+    actor: pengolah,
+    aksi: ACTIONS.SELESAI_ENTRI,
+    items: [targetA],
+    pihak_terkait_nama: pengolah.nama,
+    nowStr: '2027-08-05 14:00:00',
+    batchCode: 'ENT-TW3-20270805-001'
+  });
+  assert.equal(res3.ok, true);
+  const doneDoc = res3.docs.find((d) => d.id_ruta === targetA.id_ruta && d.jenis_dok === 'BL-1');
+  assert.equal(doneDoc.status, DOC_STATUSES.SELESAI_ENTRI);
+  assert.equal(doneDoc.tgl_selesai_entri, '2027-08-05 14:00:00');
+});
+
+test('Task2: RETUR_PML & KOREKSI 1-step rollback require catatan and clear reverted fields', () => {
+  const ds = createDemoDataset();
+  const admin = ds.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS);
+  const rutaMap = new Map(ds.rutas.map((r) => [r.id_ruta, r]));
+  const docInPengolah = ds.docs.find((d) => d.aktif && d.status === DOC_STATUSES.DISERAHKAN_PENGOLAH);
+  assert.ok(docInPengolah);
+
+  const noNoteRes = applyBatchMutation({
+    docs: ds.docs,
+    rutaMap,
+    logs: ds.logs,
+    actor: admin,
+    aksi: ACTIONS.KOREKSI,
+    items: [{ id_ruta: docInPengolah.id_ruta, jenis_dok: docInPengolah.jenis_dok }],
+    target_status: DOC_STATUSES.DITERIMA_ADMIN,
+    catatan: '   ',
+    nowStr: '2027-04-01 10:00:00',
+    batchCode: 'KOR-TW1-20270401-001'
+  });
+  assert.equal(noNoteRes.ok, false, 'KOREKSI without catatan must be rejected');
+
+  const korRes = applyBatchMutation({
+    docs: ds.docs,
+    rutaMap,
+    logs: ds.logs,
+    actor: admin,
+    aksi: ACTIONS.KOREKSI,
+    items: [{ id_ruta: docInPengolah.id_ruta, jenis_dok: docInPengolah.jenis_dok }],
+    target_status: DOC_STATUSES.DITERIMA_ADMIN,
+    catatan: 'Salah pilih petugas pengolahan',
+    nowStr: '2027-04-01 10:05:00',
+    batchCode: 'KOR-TW1-20270401-002'
+  });
+  assert.equal(korRes.ok, true);
+  const reverted = korRes.docs.find((d) => d.doc_id === docInPengolah.doc_id);
+  assert.equal(reverted.status, DOC_STATUSES.DITERIMA_ADMIN);
+  assert.equal(reverted.tgl_serah_pengolah, '');
+  assert.equal(reverted.pengolah_nama, '');
+  assert.equal(reverted.batch_serah_kode, '');
+  assert.ok(reverted.tgl_terima_admin, 'Prior stage timestamp must remain intact');
+  assert.equal(korRes.logs[0].aksi, ACTIONS.KOREKSI);
+});
+
+test('Task2: replaceSampel preserves 10 active target denominator and analytics detects LK-S & BL anomalies', () => {
+  const ds = createDemoDataset();
+  const sumTw1 = computeSummary(ds.rutas, ds.docs, 1);
+  // TW1 has 3 SLS = 30 active households (1 replaced + 1 replacement = still 30 active)
+  assert.equal(sumTw1.totalRutaAktif, 30);
+
+  const anomalies = detectAnomalies(ds.rutas, ds.docs, 1);
+  assert.ok(anomalies.lkSMismatch.some((a) => a.id_ruta === 'TW1-15011-007'), 'Should flag LK without S');
+  assert.ok(anomalies.blRekapPending.some((a) => a.id_ruta === 'TW1-15012-002'), 'Should flag BL-2 missing while LK/S active');
+  assert.ok(anomalies.returPending.some((a) => a.id_ruta === 'TW1-15012-005'), 'Should flag PERLU_KONFIRMASI');
+
+  const bd = computeBreakdowns(ds.rutas, ds.docs, 1);
+  assert.ok(bd.byKecamatan.length >= 3);
+  assert.ok(bd.byPml.length >= 3);
+
+  const repRes = replaceSampel({
+    rutas: ds.rutas,
+    docs: ds.docs,
+    replace_id_ruta: 'TW2-25011-003',
+    newRutaRow: {
+      id_ruta: 'TW2-25011-011',
+      triwulan: 2,
+      tahun_kegiatan: 2027,
+      kode_kec: '030',
+      nama_kec: 'Pontianak Barat',
+      kode_desa: '001',
+      nama_desa: 'Pal Lima',
+      kode_sls: '00300',
+      nama_sls: 'RT 004 / RW 005',
+      nks: '25011',
+      nus: '011',
+      jenis_sampel: 'Pengganti',
+      nus_diganti: '003',
+      kasus_recall: 'Kasus 2',
+      nama_krt: 'Bambang Pamungkas',
+      alamat: 'Jl. Husein Hamzah No. 12',
+      pml_id: 'PEG-06',
+      pml_nama: 'Alwi Rusmadi',
+      ppl_nama: 'Mega Utami',
+      kode_petugas: '04001',
+      catatan: 'Pengganti awal bulan 3'
+    }
+  });
+  assert.equal(repRes.ok, true);
+  const sumTw2 = computeSummary(repRes.rutas, repRes.docs, 2);
+  assert.equal(sumTw2.totalRutaAktif, 10, 'Replacement must keep TW2 SLS active count at 10');
+});
