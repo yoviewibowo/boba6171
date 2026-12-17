@@ -157,3 +157,23 @@ test('Task4: GasApiClient uses POST text/plain, handles HTML errors (Review Focu
   assert.equal(unauthorizedCalled, true, 'onUnauthorized must fire on UNAUTHORIZED response');
   assert.ok(errUnauth);
 });
+
+test('FinalFix2: DemoStore upsertRutaBulk preserves DIGANTI status when updating existing row', async () => {
+  const store = new DemoStore();
+  await store.resetDemo();
+  const res = await store.upsertRutaBulk({
+    rows: [{
+      id_ruta: 'TW1-15011-004', // DIGANTI in seed-demo
+      triwulan: 1,
+      kode_kec: '010',
+      nama_kec: 'Pontianak Selatan',
+      nks: '15011',
+      nus: '004',
+      nama_krt: 'Nurhayati (Updated Note)',
+      pml_nama: 'Kiki Ananda Rahmayanti, SST'
+    }]
+  });
+  assert.equal(res.ok, true);
+  const row = res.rutas.find((r) => r.id_ruta === 'TW1-15011-004');
+  assert.equal(row.status_sampel, 'DIGANTI', 'CSV upsert must not silently reactivate a DIGANTI row');
+});

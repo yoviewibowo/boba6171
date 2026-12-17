@@ -146,6 +146,14 @@ export function applyBatchMutation({
       d.admin_penerima_nama = actor.nama;
       d.pml_penyerah_nama = counterparty;
       d.batch_terima_kode = batchCode;
+      if (prevStatus === DOC_STATUSES.PERLU_KONFIRMASI) {
+        d.tgl_serah_pengolah = '';
+        d.admin_penyerah_nama = '';
+        d.pengolah_nama = '';
+        d.batch_serah_kode = '';
+        d.tgl_selesai_entri = '';
+        d.pengolah_selesai_nama = '';
+      }
       if (noteTrimmed) d.catatan = noteTrimmed;
     } else if (aksi === ACTIONS.SERAH_PENGOLAH) {
       d.status = nextStatus;
@@ -188,6 +196,12 @@ export function applyBatchMutation({
     d.updated_at = nowStr;
 
     const ruta = rutaMap.get(d.id_ruta) || {};
+    const resolvedPihakTerkait =
+      aksi === ACTIONS.SELESAI_ENTRI
+        ? (counterparty || d.pengolah_selesai_nama || d.pengolah_nama || actor.nama)
+        : aksi === ACTIONS.KOREKSI
+        ? (counterparty || d.pengolah_nama || ruta.pml_nama || '')
+        : (counterparty || ruta.pml_nama || d.pengolah_nama || '');
     newLogs.push({
       log_id: `LOG-${Date.now()}-${order + 1}`,
       timestamp_server: nowStr,
@@ -203,7 +217,7 @@ export function applyBatchMutation({
       status_akhir: nextStatus,
       aktor_id: actor.id_pegawai || '',
       aktor_nama: actor.nama,
-      pihak_terkait_nama: counterparty || ruta.pml_nama || d.pengolah_nama || '',
+      pihak_terkait_nama: resolvedPihakTerkait,
       catatan: noteTrimmed
     });
   });

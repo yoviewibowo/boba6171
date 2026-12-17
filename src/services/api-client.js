@@ -110,18 +110,23 @@ export class DemoStore {
     } else {
       const existingMap = new Map(nextRutas.map((r, i) => [r.id_ruta, i]));
       for (const rawRow of rows) {
+        const tw = Number(rawRow.triwulan);
+        if (![1, 2, 3, 4].includes(tw) || !rawRow.nks || !rawRow.nus || !rawRow.nama_krt) {
+          throw new Error('Data ruta tidak lengkap (triwulan, nks, nus, nama_krt wajib diisi).');
+        }
         const normalized = {
-          status_sampel: 'AKTIF',
           jenis_sampel: 'Utama',
           kasus_recall: 'Normal',
           tahun_kegiatan: 2027,
           ...rawRow,
-          triwulan: Number(rawRow.triwulan)
+          triwulan: tw
         };
         if (existingMap.has(normalized.id_ruta)) {
           const idx = existingMap.get(normalized.id_ruta);
-          nextRutas[idx] = { ...nextRutas[idx], ...normalized };
+          const prevStatus = nextRutas[idx].status_sampel || 'AKTIF';
+          nextRutas[idx] = { ...nextRutas[idx], ...normalized, status_sampel: prevStatus };
         } else {
+          normalized.status_sampel = normalized.status_sampel || 'AKTIF';
           nextRutas.push(normalized);
           existingMap.set(normalized.id_ruta, nextRutas.length - 1);
           nextDocs.push(...createInitialDocsForRuta(normalized));

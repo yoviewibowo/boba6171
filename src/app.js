@@ -214,7 +214,7 @@ function render() {
       pegawaiList: state.pegawai,
       anomalyCount
     })}
-    <main id="main-content" class="main-wrap">
+    <main id="main-content" class="main-wrap ${state.activeReceipt ? 'no-print' : ''}">
       ${mainHtml}
     </main>
     ${drawerHtml}
@@ -374,12 +374,15 @@ appEl.addEventListener('click', async (e) => {
     const jenis_dok = String(fd.get('jenis_dok'));
     const triwulan = Number(fd.get('triwulan'));
     const catatan = String(fd.get('catatan') || '');
+    const targetRuta = state.rutas.find((r) => r.id_ruta === id_ruta);
     const counterparty =
       aksi === ACTIONS.TERIMA_ADMIN
         ? String(fd.get('pml_nama') || '')
         : aksi === ACTIONS.SERAH_PENGOLAH
         ? String(fd.get('pengolah_nama') || '')
-        : state.user?.nama || '';
+        : aksi === ACTIONS.RETUR_PML
+        ? (targetRuta?.pml_nama || '')
+        : '';
 
     await executeBatchAction({
       aksi,
@@ -504,6 +507,11 @@ appEl.addEventListener('change', async (e) => {
     return;
   }
 
+  if (e.target.id === 'wb-counterparty') {
+    state.workbench.counterparty = e.target.value;
+    return;
+  }
+
   if (e.target.matches('[data-wb-filter]')) {
     state.workbench[e.target.dataset.wbFilter] = e.target.value;
     state.workbench.selectedDocIds = [];
@@ -623,7 +631,10 @@ appEl.addEventListener('submit', async (e) => {
 
   if (e.target.id === 'workbench-submit-form') {
     const fd = new FormData(e.target);
-    const counterparty = String(fd.get('counterparty') || state.user?.nama || '');
+    const aksi = state.workbench.aksi;
+    const hasCounterpartySelect =
+      aksi === ACTIONS.TERIMA_ADMIN || aksi === ACTIONS.SERAH_PENGOLAH || aksi === ACTIONS.RETUR_PML;
+    const counterparty = hasCounterpartySelect ? String(fd.get('counterparty') || '') : '';
     const catatan = String(fd.get('catatan') || '');
     const docById = new Map(state.docs.map((d) => [d.doc_id, d]));
     const items = state.workbench.selectedDocIds

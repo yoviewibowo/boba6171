@@ -103,9 +103,22 @@ function setupInitialSheets() {
   });
 
   const pegSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
+  pegSh.getRange('F:F').setNumberFormat('@');
   if (pegSh.getLastRow() <= 1) {
-    pegSh.getRange(2, 1, INITIAL_PEGAWAI.length, HEADERS.Master_Pegawai.length).setValues(INITIAL_PEGAWAI);
+    const pegRange = pegSh.getRange(2, 1, INITIAL_PEGAWAI.length, HEADERS.Master_Pegawai.length);
+    pegRange.setNumberFormat('@');
+    pegRange.setValues(INITIAL_PEGAWAI);
+    pegSh.getRange(2, 7, INITIAL_PEGAWAI.length, 1).setNumberFormat('0');
   }
+
+  const rutaSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.RUTA);
+  ['D:D', 'F:F', 'H:H', 'J:K', 'N:N', 'U:U'].forEach((col) => rutaSh.getRange(col).setNumberFormat('@'));
+
+  const statusSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.STATUS);
+  ['D:E', 'J:J', 'N:N', 'R:R', 'U:U'].forEach((col) => statusSh.getRange(col).setNumberFormat('@'));
+
+  const logSh = ss.getSheetByName(BOBA_CONFIG.SHEETS.LOG);
+  ['B:B', 'F:G'].forEach((col) => logSh.getRange(col).setNumberFormat('@'));
 
   let rekap = ss.getSheetByName(BOBA_CONFIG.SHEETS.REKAP);
   if (!rekap) rekap = ss.insertSheet(BOBA_CONFIG.SHEETS.REKAP);
@@ -213,11 +226,18 @@ function readObjects(sheetName) {
     if (row.every((v) => v === '' || v === null)) continue;
     const obj = { _rowIndex: i + 1 };
     headers.forEach((h, idx) => {
-      obj[h] = row[idx];
+      const val = row[idx];
+      obj[h] = val instanceof Date ? Utilities.formatDate(val, BOBA_CONFIG.TZ, 'yyyy-MM-dd HH:mm:ss') : val;
     });
     rows.push(obj);
   }
   return rows;
+}
+
+function padText(val, len) {
+  const s = String(val === null || val === undefined ? '' : val).trim();
+  if (!s) return '';
+  return s.padStart(len, '0');
 }
 
 function handleLogin(body) {
@@ -240,19 +260,20 @@ function handleLogin(body) {
 
   const safeUser = sanitizePegawai(found);
   const token = Utilities.getUuid();
-  CacheService.getScriptCache().put('tok_' + token, JSON.stringify(safeUser), BOBA_CONFIG.TOKEN_TTL_SECONDS);
+  CacheService.getScriptCache().put('tok_' + token, safeUser.id_pegawai, BOBA_CONFIG.TOKEN_TTL_SECONDS);
   return jsonOut({ ok: true, token, user: safeUser });
 }
 
 function verifyToken(token) {
   if (!token) return null;
-  const raw = CacheService.getScriptCache().get('tok_' + String(token));
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch (_err) {
-    return null;
-  }
+  const userId = CacheService.getScriptCache().get('tok_' + String(token));
+  if (!userId) return null;
+  const pegawaiList = readObjects(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const found = pegawaiList.find((p) => String(p.id_pegawai || '').trim() === String(userId).trim());
+  if (!found) return null;
+  const isAktif = found.aktif === true || String(found.aktif).toUpperCase() === 'TRUE';
+  if (!isAktif) return null;
+  return sanitizePegawai(found);
 }
 
 function sanitizePegawai(p) {
@@ -271,17 +292,30 @@ function handleBootstrap(user, triwulan) {
   let rutas = readObjects(BOBA_CONFIG.SHEETS.RUTA).map((r) => {
     delete r._rowIndex;
     r.triwulan = Number(r.triwulan);
+    r.tahun_kegiatan = Number(r.tahun_kegiatan || 2027);
+    r.kode_kec = padText(r.kode_kec, 3);
+    r.kode_desa = padText(r.kode_desa, 3);
+    r.kode_sls = padText(r.kode_sls, 5);
+    r.nks = String(r.nks || '');
+    r.nus = padText(r.nus, 3);
+    r.nus_diganti = padText(r.nus_diganti, 3);
+    r.kode_petugas = padText(r.kode_petugas, 5);
     return r;
   });
   let docs = readObjects(BOBA_CONFIG.SHEETS.STATUS).map((d) => {
     delete d._rowIndex;
     d.triwulan = Number(d.triwulan);
+    d.nks = String(d.nks || '');
+    d.nus = padText(d.nus, 3);
     d.aktif = d.aktif === true || String(d.aktif).toUpperCase() === 'TRUE';
     return d;
   });
   let logs = readObjects(BOBA_CONFIG.SHEETS.LOG).map((l) => {
     delete l._rowIndex;
     l.triwulan = Number(l.triwulan);
+    l.nks = String(l.nks || '');
+    l.nus = padText(l.nus, 3);
+    l.timestamp_server = String(l.timestamp_server || '');
     return l;
   });
 
@@ -370,6 +404,14 @@ function handleBatchAction(user, body) {
       d.admin_penerima_nama = user.nama;
       d.pml_penyerah_nama = counterparty;
       d.batch_terima_kode = batchCode;
+      if (prev === 'PERLU_KONFIRMASI') {
+        d.tgl_serah_pengolah = '';
+        d.admin_penyerah_nama = '';
+        d.pengolah_nama = '';
+        d.batch_serah_kode = '';
+        d.tgl_selesai_entri = '';
+        d.pengolah_selesai_nama = '';
+      }
       if (catatan) d.catatan = catatan;
     } else if (aksi === 'SERAH_PENGOLAH') {
       d.status = next;
@@ -411,17 +453,30 @@ function handleBatchAction(user, body) {
     d.updated_at = nowStr;
 
     const rowValues = statusHeaders.map((h) => d[h] !== undefined ? d[h] : '');
-    statusSh.getRange(d._rowIndex, 1, 1, statusHeaders.length).setValues([rowValues]);
+    const stRange = statusSh.getRange(d._rowIndex, 1, 1, statusHeaders.length);
+    stRange.setValues([rowValues]);
+    statusSh.getRange(d._rowIndex, 4, 1, 2).setNumberFormat('@');
+    statusSh.getRange(d._rowIndex, 10, 1, 1).setNumberFormat('@');
+    statusSh.getRange(d._rowIndex, 14, 1, 1).setNumberFormat('@');
+    statusSh.getRange(d._rowIndex, 18, 1, 1).setNumberFormat('@');
+    statusSh.getRange(d._rowIndex, 21, 1, 1).setNumberFormat('@');
 
     const ruta = rutaMap[d.id_ruta] || {};
+    const resolvedPihak =
+      aksi === 'SELESAI_ENTRI'
+        ? (counterparty || d.pengolah_selesai_nama || d.pengolah_nama || user.nama)
+        : aksi === 'KOREKSI'
+        ? (counterparty || d.pengolah_nama || ruta.pml_nama || '')
+        : (counterparty || ruta.pml_nama || d.pengolah_nama || '');
+
     newLogRows.push([
       'LOG-' + Date.now() + '-' + (idx + 1),
       nowStr,
       batchCode,
       d.triwulan,
       d.id_ruta,
-      d.nks,
-      d.nus,
+      String(d.nks || ''),
+      padText(d.nus, 3),
       ruta.nama_krt || '',
       d.jenis_dok,
       aksi,
@@ -429,13 +484,16 @@ function handleBatchAction(user, body) {
       next,
       user.id_pegawai,
       user.nama,
-      counterparty || ruta.pml_nama || d.pengolah_nama || '',
+      resolvedPihak,
       catatan
     ]);
   });
 
   if (newLogRows.length > 0) {
-    logSh.getRange(logSh.getLastRow() + 1, 1, newLogRows.length, HEADERS.Log_Batching.length).setValues(newLogRows);
+    const startLogRow = logSh.getLastRow() + 1;
+    logSh.getRange(startLogRow, 1, newLogRows.length, HEADERS.Log_Batching.length).setValues(newLogRows);
+    logSh.getRange(startLogRow, 2, newLogRows.length, 1).setNumberFormat('@');
+    logSh.getRange(startLogRow, 6, newLogRows.length, 2).setNumberFormat('@');
   }
 
   return jsonOut({
@@ -519,9 +577,56 @@ function handleUpsertRutaBulk(user, body) {
   const existingRutas = readObjects(BOBA_CONFIG.SHEETS.RUTA);
   const existingDocs = readObjects(BOBA_CONFIG.SHEETS.STATUS);
 
+  const rutaById = {};
+  existingRutas.forEach((r) => { rutaById[r.id_ruta] = r; });
+
+  const normalizedRows = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const tw = Number(r.triwulan);
+    const nks = String(r.nks || '').trim();
+    const nus = padText(r.nus, 3);
+    const namaKrt = String(r.nama_krt || '').trim();
+    if ([1, 2, 3, 4].indexOf(tw) === -1 || !nks || !nus || !namaKrt) {
+      return jsonOut({ ok: false, error: 'Baris ke-' + (i + 1) + ': triwulan (1-4), nks, nus, dan nama_krt wajib diisi.' });
+    }
+    const idRuta = String(r.id_ruta || ('TW' + tw + '-' + nks + '-' + nus)).trim();
+    normalizedRows.push({
+      id_ruta: idRuta,
+      triwulan: tw,
+      tahun_kegiatan: Number(r.tahun_kegiatan || 2027),
+      kode_kec: padText(r.kode_kec || '010', 3),
+      nama_kec: String(r.nama_kec || ''),
+      kode_desa: padText(r.kode_desa || '001', 3),
+      nama_desa: String(r.nama_desa || ''),
+      kode_sls: padText(r.kode_sls || '00100', 5),
+      nama_sls: String(r.nama_sls || ''),
+      nks: nks,
+      nus: nus,
+      jenis_sampel: replaceId ? 'Pengganti' : (r.jenis_sampel || 'Utama'),
+      status_sampel: 'AKTIF',
+      nus_diganti: padText(r.nus_diganti, 3),
+      kasus_recall: String(r.kasus_recall || 'Normal'),
+      nama_krt: namaKrt,
+      alamat: String(r.alamat || ''),
+      pml_id: String(r.pml_id || ''),
+      pml_nama: String(r.pml_nama || ''),
+      ppl_nama: String(r.ppl_nama || ''),
+      kode_petugas: padText(r.kode_petugas, 5),
+      catatan: String(r.catatan || '')
+    });
+  }
+
   if (replaceId) {
-    const oldRuta = existingRutas.find((r) => r.id_ruta === replaceId);
+    const oldRuta = rutaById[replaceId];
     if (!oldRuta) return jsonOut({ ok: false, error: 'Ruta lama tidak ditemukan: ' + replaceId });
+    if (String(oldRuta.status_sampel || 'AKTIF') !== 'AKTIF') {
+      return jsonOut({ ok: false, error: 'Ruta ' + replaceId + ' sudah berstatus DIGANTI.' });
+    }
+    if (rutaById[normalizedRows[0].id_ruta]) {
+      return jsonOut({ ok: false, error: 'ID Ruta pengganti ' + normalizedRows[0].id_ruta + ' sudah terdaftar.' });
+    }
+
     const statusCol = HEADERS.Master_Ruta.indexOf('status_sampel') + 1;
     rutaSh.getRange(oldRuta._rowIndex, statusCol).setValue('DIGANTI');
 
@@ -531,44 +636,23 @@ function handleUpsertRutaBulk(user, body) {
     });
   }
 
-  const rutaById = {};
-  existingRutas.forEach((r) => { rutaById[r.id_ruta] = r; });
-
   const newRutaRows = [];
   const newDocRows = [];
+  const queuedIds = {};
   const nowStr = nowWib();
 
-  rows.forEach((r) => {
-    const normalized = {
-      id_ruta: r.id_ruta || ('TW' + r.triwulan + '-' + r.nks + '-' + r.nus),
-      triwulan: Number(r.triwulan),
-      tahun_kegiatan: Number(r.tahun_kegiatan || 2027),
-      kode_kec: String(r.kode_kec || ''),
-      nama_kec: String(r.nama_kec || ''),
-      kode_desa: String(r.kode_desa || ''),
-      nama_desa: String(r.nama_desa || ''),
-      kode_sls: String(r.kode_sls || ''),
-      nama_sls: String(r.nama_sls || ''),
-      nks: String(r.nks || ''),
-      nus: String(r.nus || '').padStart(3, '0'),
-      jenis_sampel: replaceId ? 'Pengganti' : (r.jenis_sampel || 'Utama'),
-      status_sampel: 'AKTIF',
-      nus_diganti: String(r.nus_diganti || ''),
-      kasus_recall: String(r.kasus_recall || 'Normal'),
-      nama_krt: String(r.nama_krt || ''),
-      alamat: String(r.alamat || ''),
-      pml_id: String(r.pml_id || ''),
-      pml_nama: String(r.pml_nama || ''),
-      ppl_nama: String(r.ppl_nama || ''),
-      kode_petugas: String(r.kode_petugas || ''),
-      catatan: String(r.catatan || '')
-    };
-
+  normalizedRows.forEach((normalized) => {
     if (rutaById[normalized.id_ruta]) {
-      const targetRow = rutaById[normalized.id_ruta]._rowIndex;
+      const existing = rutaById[normalized.id_ruta];
+      if (!replaceId && existing.status_sampel) {
+        normalized.status_sampel = String(existing.status_sampel);
+      }
+      const targetRow = existing._rowIndex;
       const values = HEADERS.Master_Ruta.map((h) => normalized[h]);
       rutaSh.getRange(targetRow, 1, 1, HEADERS.Master_Ruta.length).setValues([values]);
-    } else {
+      formatRutaTextCols(rutaSh, targetRow, 1);
+    } else if (!queuedIds[normalized.id_ruta]) {
+      queuedIds[normalized.id_ruta] = true;
       newRutaRows.push(HEADERS.Master_Ruta.map((h) => normalized[h]));
       DOC_TYPES.forEach((dt) => {
         newDocRows.push([
@@ -587,13 +671,24 @@ function handleUpsertRutaBulk(user, body) {
   });
 
   if (newRutaRows.length > 0) {
-    rutaSh.getRange(rutaSh.getLastRow() + 1, 1, newRutaRows.length, HEADERS.Master_Ruta.length).setValues(newRutaRows);
+    const startR = rutaSh.getLastRow() + 1;
+    rutaSh.getRange(startR, 1, newRutaRows.length, HEADERS.Master_Ruta.length).setValues(newRutaRows);
+    formatRutaTextCols(rutaSh, startR, newRutaRows.length);
   }
   if (newDocRows.length > 0) {
-    statusSh.getRange(statusSh.getLastRow() + 1, 1, newDocRows.length, HEADERS.Status_Dokumen.length).setValues(newDocRows);
+    const startD = statusSh.getLastRow() + 1;
+    statusSh.getRange(startD, 1, newDocRows.length, HEADERS.Status_Dokumen.length).setValues(newDocRows);
+    statusSh.getRange(startD, 4, newDocRows.length, 2).setNumberFormat('@');
+    statusSh.getRange(startD, 21, newDocRows.length, 1).setNumberFormat('@');
   }
 
   return jsonOut({ ok: true, insertedRutas: newRutaRows.length, insertedDocs: newDocRows.length });
+}
+
+function formatRutaTextCols(rutaSh, startRow, numRows) {
+  [4, 6, 8, 10, 11, 14, 21].forEach((colIdx) => {
+    rutaSh.getRange(startRow, colIdx, numRows, 1).setNumberFormat('@');
+  });
 }
 
 function handleUpdatePegawai(user, body) {
@@ -605,6 +700,9 @@ function handleUpdatePegawai(user, body) {
   const found = list.find((item) => item.id_pegawai === p.id_pegawai);
   if (!found) return jsonOut({ ok: false, error: 'Pegawai tidak ditemukan.' });
 
+  const currentAktif = found.aktif === true || String(found.aktif).toUpperCase() === 'TRUE';
+  const nextAktif = p.aktif !== undefined ? (p.aktif === true || String(p.aktif).toUpperCase() === 'TRUE') : currentAktif;
+
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
   const updated = [
     found.id_pegawai,
@@ -613,8 +711,9 @@ function handleUpdatePegawai(user, body) {
     p.tim || found.tim,
     p.peran_boba || found.peran_boba,
     p.pin_akses ? String(p.pin_akses) : String(found.pin_akses),
-    p.aktif !== undefined ? Boolean(p.aktif) : Boolean(found.aktif)
+    nextAktif
   ];
   sh.getRange(found._rowIndex, 1, 1, HEADERS.Master_Pegawai.length).setValues([updated]);
+  sh.getRange(found._rowIndex, 6, 1, 1).setNumberFormat('@');
   return jsonOut({ ok: true });
 }

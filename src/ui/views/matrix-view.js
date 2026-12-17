@@ -22,7 +22,8 @@ export function renderMatrixView(state) {
   const filteredRutas = rutas.filter((r) => {
     if (triwulan !== 'ALL' && Number(r.triwulan) !== Number(triwulan)) return false;
     if (!filters.showReplaced && r.status_sampel === 'DIGANTI') return false;
-    if (filters.kodeKec && r.kode_kec !== filters.kodeKec) return false;
+    const kecKode = String(r.kode_kec ?? '').padStart(3, '0');
+    if (filters.kodeKec && kecKode !== filters.kodeKec) return false;
     if (filters.pmlNama && r.pml_nama !== filters.pmlNama) return false;
     if (filters.onlyAnomalies && !anomalyRutaSet.has(r.id_ruta)) return false;
     if (filters.docStatus) {
@@ -146,7 +147,7 @@ export function renderMatrixView(state) {
                         </thead>
                         <tbody>
                           ${g.items
-                            .sort((a, b) => a.nus.localeCompare(b.nus))
+                            .sort((a, b) => String(a.nus).padStart(3, '0').localeCompare(String(b.nus).padStart(3, '0')))
                             .map((r) => {
                               const isReplaced = r.status_sampel === 'DIGANTI';
                               const hasAnomaly = !isReplaced && anomalyRutaSet.has(r.id_ruta);

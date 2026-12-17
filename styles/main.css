@@ -607,7 +607,7 @@ html, body {
   color: var(--text-secondary);
 }
 
-.field input, .field select, .field textarea {
+.field input:not([type="checkbox"]), .field select, .field textarea {
   width: 100%;
   min-height: 38px;
   padding: 7px 10px;
@@ -640,7 +640,7 @@ table {
 }
 
 th, td {
-  padding: 10px 12px;
+  padding: 9px 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;

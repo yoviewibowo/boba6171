@@ -220,3 +220,120 @@ test('Task2: replaceSampel preserves 10 active target denominator and analytics 
   const sumTw2 = computeSummary(repRes.rutas, repRes.docs, 2);
   assert.equal(sumTw2.totalRutaAktif, 10, 'Replacement must keep TW2 SLS active count at 10');
 });
+
+import { renderWorkbenchView } from '../src/ui/views/workbench-view.js';
+import { renderMatrixView } from '../src/ui/views/matrix-view.js';
+
+test('FinalFix1: computeBreakdowns and renderMatrixView handle numeric kode_kec and nus coerced by Sheets', () => {
+  const ds = createDemoDataset();
+  const numericRuta = {
+    ...ds.rutas[0],
+    id_ruta: 'TW1-99999-001',
+    kode_kec: 10,
+    nus: 1
+  };
+  const bd = computeBreakdowns([numericRuta], ds.docs, 1);
+  assert.equal(bd.byKecamatan[0].kode_kec, '010');
+
+  const html = renderMatrixView({
+    rutas: [numericRuta],
+    docs: ds.docs,
+    triwulan: 1,
+    filters: { search: '', kodeKec: '010', pmlNama: '', docStatus: '', onlyAnomalies: false, showReplaced: false }
+  });
+  assert.ok(html.includes(numericRuta.nama_krt), 'Numeric kode_kec 10 must match filter 010');
+});
+
+test('FinalFix3: renderWorkbenchView SERAH_PENGOLAH never defaults counterparty to PML', () => {
+  const ds = createDemoDataset();
+  const admin = ds.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS);
+  const customRutas = ds.rutas.map((r) =>
+    r.nks === '15013' ? { ...r, pml_nama: 'Yovi Iswanto Wibowo, S.Tr.Stat.' } : r
+  );
+  const html = renderWorkbenchView({
+    user: admin,
+    pegawai: ds.pegawai,
+    rutas: customRutas,
+    docs: ds.docs,
+    triwulan: 1,
+    workbench: {
+      aksi: ACTIONS.SERAH_PENGOLAH,
+      nksKey: '1::15013',
+      docType: 'ALL',
+      onlyEligible: true,
+      selectedDocIds: [],
+      counterparty: '',
+      catatan: ''
+    },
+    isBusy: false,
+    lastReceipt: null
+  });
+  // Yovi is in counterpartyList (ADMIN_IPDS) and is PML of this NKS, so SERAH_PENGOLAH must pick Angela (first PENGOLAH), NOT Yovi
+  assert.equal(html.includes('selected>Yovi Iswanto Wibowo'), false);
+  assert.ok(html.includes('selected>Angela Rosalia'));
+});
+
+test('FinalFix4: SELESAI_ENTRI by ADMIN_IPDS preserves assigned pengolah_nama', () => {
+  const ds = createDemoDataset();
+  const admin = ds.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS);
+  const rutaMap = new Map(ds.rutas.map((r) => [r.id_ruta, r]));
+  const docInPengolah = ds.docs.find((d) => d.aktif && d.status === DOC_STATUSES.DISERAHKAN_PENGOLAH);
+  const assignedPengolah = docInPengolah.pengolah_nama;
+
+  const res = applyBatchMutation({
+    docs: ds.docs,
+    rutaMap,
+    logs: ds.logs,
+    actor: admin,
+    aksi: ACTIONS.SELESAI_ENTRI,
+    items: [{ id_ruta: docInPengolah.id_ruta, jenis_dok: docInPengolah.jenis_dok }],
+    pihak_terkait_nama: '',
+    nowStr: '2027-04-02 11:00:00',
+    batchCode: 'ENT-TW1-20270402-001'
+  });
+  assert.equal(res.ok, true);
+  const updated = res.docs.find((d) => d.doc_id === docInPengolah.doc_id);
+  assert.equal(updated.pengolah_selesai_nama, assignedPengolah);
+  assert.equal(res.logs[0].pihak_terkait_nama, assignedPengolah);
+});
+
+test('FinalFix5: TERIMA_ADMIN from PERLU_KONFIRMASI clears stale pengolah handover fields', () => {
+  const ds = createDemoDataset();
+  const admin = ds.pegawai.find((p) => p.peran_boba === ROLES.ADMIN_IPDS);
+  const rutaMap = new Map(ds.rutas.map((r) => [r.id_ruta, r]));
+  const docInPengolah = ds.docs.find((d) => d.aktif && d.status === DOC_STATUSES.DISERAHKAN_PENGOLAH);
+  const ruta = rutaMap.get(docInPengolah.id_ruta);
+
+  const retRes = applyBatchMutation({
+    docs: ds.docs,
+    rutaMap,
+    logs: ds.logs,
+    actor: admin,
+    aksi: ACTIONS.RETUR_PML,
+    items: [{ id_ruta: docInPengolah.id_ruta, jenis_dok: docInPengolah.jenis_dok }],
+    pihak_terkait_nama: ruta.pml_nama,
+    catatan: 'Cek ulang Blok V',
+    nowStr: '2027-04-02 12:00:00',
+    batchCode: 'RET-TW1-20270402-001'
+  });
+  assert.equal(retRes.ok, true);
+
+  const reTerima = applyBatchMutation({
+    docs: retRes.docs,
+    rutaMap,
+    logs: retRes.logs,
+    actor: admin,
+    aksi: ACTIONS.TERIMA_ADMIN,
+    items: [{ id_ruta: docInPengolah.id_ruta, jenis_dok: docInPengolah.jenis_dok }],
+    pihak_terkait_nama: ruta.pml_nama,
+    nowStr: '2027-04-03 09:00:00',
+    batchCode: 'RCV-TW1-20270403-001'
+  });
+  assert.equal(reTerima.ok, true);
+  const cleared = reTerima.docs.find((d) => d.doc_id === docInPengolah.doc_id);
+  assert.equal(cleared.status, DOC_STATUSES.DITERIMA_ADMIN);
+  assert.equal(cleared.tgl_serah_pengolah, '');
+  assert.equal(cleared.admin_penyerah_nama, '');
+  assert.equal(cleared.pengolah_nama, '');
+  assert.equal(cleared.batch_serah_kode, '');
+});

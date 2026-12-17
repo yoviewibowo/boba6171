@@ -14,7 +14,8 @@ body {
 .no-print,
 .toast-region,
 .backdrop,
-.workbench-bar {
+.workbench-bar,
+body:has(#receipt-modal) .main-wrap {
   display: none !important;
 }
 

@@ -148,9 +148,10 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
   const pengolahMap = new Map();
 
   for (const r of activeRutas) {
-    const kecKey = `${r.kode_kec}__${r.nama_kec}`;
+    const kecKode = String(r.kode_kec ?? '').padStart(3, '0');
+    const kecKey = `${kecKode}__${r.nama_kec}`;
     if (!kecMap.has(kecKey)) {
-      kecMap.set(kecKey, { kode_kec: r.kode_kec, nama_kec: r.nama_kec, rutaCount: 0, ...createEmptyCounts() });
+      kecMap.set(kecKey, { kode_kec: kecKode, nama_kec: r.nama_kec, rutaCount: 0, ...createEmptyCounts() });
     }
     kecMap.get(kecKey).rutaCount++;
 
@@ -163,7 +164,8 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
 
   for (const d of activeDocs) {
     const r = rutaMap.get(d.id_ruta);
-    const kecKey = `${r.kode_kec}__${r.nama_kec}`;
+    const kecKode = String(r.kode_kec ?? '').padStart(3, '0');
+    const kecKey = `${kecKode}__${r.nama_kec}`;
     addDocToCounter(kecMap.get(kecKey), d);
 
     const pmlKey = r.pml_nama || 'Belum Diisi';

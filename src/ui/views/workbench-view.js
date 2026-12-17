@@ -67,7 +67,11 @@ export function renderWorkbenchView(state) {
     ? pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PML || p.peran_boba === ROLES.ADMIN_IPDS))
     : pegawai.filter((p) => p.aktif && (p.peran_boba === ROLES.PENGOLAH || p.peran_boba === ROLES.ADMIN_IPDS));
 
-  const defaultCounterparty = workbench.counterparty || visibleRutas[0]?.pml_nama || counterpartyList[0]?.nama || '';
+  const defaultCounterparty =
+    workbench.counterparty ||
+    ((isReceive || isReturn) ? visibleRutas[0]?.pml_nama : '') ||
+    counterpartyList[0]?.nama ||
+    '';
 
   return `
     <section aria-labelledby="wb-title">
