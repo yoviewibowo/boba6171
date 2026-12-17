@@ -1,6 +1,6 @@
 import { APP_CONFIG } from '../config.js';
 import { DOC_TYPES, DOC_STATUSES, ACTIONS, ROLES, KECAMATAN_PONTIANAK, MASTER_DESA_PONTIANAK, findDesaMeta } from '../src/constants.js';
-import { renderFooter } from '../src/ui/components.js';
+import { renderChangePinModal, renderFooter, renderNksControlCardModal } from '../src/ui/components.js';
 import { SEED_PEGAWAI } from '../src/data/seed-pegawai.js';
 import { createDemoDataset } from '../src/data/seed-demo.js';
 
@@ -56,7 +56,7 @@ test('Task1: createDemoDataset initializes 5 active docs per active ruta and inc
 });
 
 import { canPerformAction, validateTransition, applyBatchMutation, replaceSampel } from '../src/domain/state-machine.js';
-import { computeSummary, detectAnomalies, computeBreakdowns } from '../src/domain/analytics.js';
+import { computeSummary, detectAnomalies, computeBreakdowns, computeDocAging, computeAgingAlerts } from '../src/domain/analytics.js';
 
 test('Task2: role permissions enforce ADMIN_IPDS vs PENGOLAH vs PML/VIEWER', () => {
   assert.equal(canPerformAction(ROLES.ADMIN_IPDS, ACTIONS.TERIMA_ADMIN), true);
@@ -346,4 +346,69 @@ test('FinalFix5: TERIMA_ADMIN from PERLU_KONFIRMASI clears stale pengolah handov
   assert.equal(cleared.admin_penyerah_nama, '');
   assert.equal(cleared.pengolah_nama, '');
   assert.equal(cleared.batch_serah_kode, '');
+});
+
+test('Features: aging calculation flags overdue docs cleanly without flagging future timestamps', () => {
+  const ds = createDemoDataset();
+  const pastRef = new Date('2026-12-17T05:00:00Z');
+  const futureNoAlert = computeAgingAlerts(ds.rutas, ds.docs, 1, pastRef);
+  assert.equal(futureNoAlert.totalAged, 0, 'Future 2027 timestamps must not trigger negative aging');
+
+  const docInPengolah = ds.docs.find((d) => d.aktif && d.status === DOC_STATUSES.DISERAHKAN_PENGOLAH);
+  assert.ok(docInPengolah);
+  const overdueRef = new Date('2027-04-15T05:00:00Z'); // > 7 days after 2027-03-30
+  const docAging = computeDocAging(docInPengolah, overdueRef);
+  assert.ok(docAging && docAging.isAged && docAging.days >= 7);
+
+  const agingAlerts = computeAgingAlerts(ds.rutas, ds.docs, 1, overdueRef);
+  assert.ok(agingAlerts.totalAged >= 1);
+  assert.ok(agingAlerts.agedPengolahCount >= 1);
+});
+
+test('Features: matrix docType+status combo filter, Tugas Saya filter, NKS control card & Change PIN modal', () => {
+  const ds = createDemoDataset();
+  const docsByKey = new Map(ds.docs.map((d) => [`${d.id_ruta}__${d.jenis_dok}`, d]));
+  const items = ds.rutas.filter((r) => r.triwulan === 1 && r.nks === '15011');
+  const cardHtml = renderNksControlCardModal({
+    cardData: {
+      group: {
+        triwulan: 1,
+        nks: '15011',
+        nama_kec: items[0].nama_kec,
+        nama_desa: items[0].nama_desa,
+        kode_sls: items[0].kode_sls,
+        nama_sls: items[0].nama_sls,
+        pml_nama: items[0].pml_nama,
+        items
+      },
+      docsByKey,
+      printedAt: '2027-02-05 10:00:00'
+    }
+  });
+  assert.ok(cardHtml.includes('Kartu Kendali Map Dokumen SPKRT 2027'));
+  assert.ok(cardHtml.includes('15011'));
+
+  const pinHtml = renderChangePinModal({ user: ds.pegawai[0], mode: 'live', isBusy: false });
+  assert.ok(pinHtml.includes('change-pin-form'));
+
+  const pmlUser = ds.pegawai.find((p) => p.nama === 'Kiki Ananda Rahmayanti, SST');
+  const filteredMatrix = renderMatrixView({
+    user: pmlUser,
+    rutas: ds.rutas,
+    docs: ds.docs,
+    triwulan: 1,
+    filters: {
+      search: '',
+      kodeKec: '',
+      kodeDesa: '',
+      pmlNama: '',
+      docType: 'BL-3',
+      docStatus: DOC_STATUSES.BELUM_MASUK,
+      onlyMyTasks: true,
+      onlyAnomalies: false,
+      showReplaced: false
+    }
+  });
+  assert.ok(filteredMatrix.includes('15011'));
+  assert.equal(filteredMatrix.includes('15012'), false);
 });

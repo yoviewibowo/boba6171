@@ -124,6 +124,22 @@ export function iconSvg(name, size = 16, extraClass = '') {
     close: `
       <path d="M6 6l12 12"/>
       <path d="M18 6l-12 12"/>
+    `,
+    refresh: `
+      <path d="M21 12a9 9 0 0 0-15.4-6.4L3 8"/>
+      <path d="M3 3v5h5"/>
+      <path d="M3 12a9 9 0 0 0 15.4 6.4L21 16"/>
+      <path d="M16 16h5v5"/>
+    `,
+    key: `
+      <circle cx="8.5" cy="14.5" r="4"/>
+      <path d="M11.5 11.5 19.5 3.5"/>
+      <path d="m17 6 2 2"/>
+      <path d="m14.5 8.5 2 2"/>
+    `,
+    clock: `
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7v5l3 2"/>
     `
   };
 

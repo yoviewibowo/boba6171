@@ -1,5 +1,5 @@
 import { DOC_TYPES, DOC_TYPE_META, DOC_STATUSES, TRIWULAN_META } from '../../constants.js';
-import { computeSummary, detectAnomalies, computeBreakdowns } from '../../domain/analytics.js';
+import { computeSummary, detectAnomalies, computeBreakdowns, computeAgingAlerts } from '../../domain/analytics.js';
 import { escapeHtml } from '../../utils/format.js';
 import { iconSvg } from '../icons.js';
 
@@ -29,6 +29,7 @@ export function renderDashboardView(state) {
   const summary = computeSummary(rutas, docs, triwulan);
   const anomalies = detectAnomalies(rutas, docs, triwulan);
   const breakdowns = computeBreakdowns(rutas, docs, triwulan);
+  const aging = computeAgingAlerts(rutas, docs, triwulan, state.referenceDate);
 
   const twInfo =
     triwulan === 'ALL'
@@ -201,6 +202,42 @@ export function renderDashboardView(state) {
               }
             </div>
           </div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--border);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:0.86rem;display:inline-flex;align-items:center;gap:6px;color:var(--boba-espresso);">
+              ${iconSvg('clock', 15)} Indikator Umur / Aging Dokumen
+              <span style="font-weight:500;color:var(--text-muted);">(Admin ≥ 3 hari · Pengolah ≥ 7 hari · Retur ≥ 5 hari)</span>
+            </strong>
+            <span class="badge ${aging.totalAged > 0 ? 'tone-danger' : 'tone-success'} mono">
+              <span class="pearl-dot ${aging.totalAged > 0 ? 'pearl-danger' : 'pearl-success'}" aria-hidden="true"></span>
+              ${aging.totalAged} mengendap
+            </span>
+          </div>
+          ${
+            aging.totalAged === 0
+              ? '<div class="alert-box tone-success">Belum ada dokumen yang melewati ambang batas waktu tunggu pada periode ini.</div>'
+              : `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">
+                  ${aging.items
+                    .slice(0, 6)
+                    .map(
+                      (ag) => `
+                      <div class="alert-item">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                          <span><span class="badge tone-info mono">${escapeHtml(ag.jenis_dok)}</span> <strong class="mono">${escapeHtml(ag.nks)}/${escapeHtml(ag.nus)}</strong></span>
+                          <span class="aging-chip">${iconSvg('clock', 10)} ${escapeHtml(ag.label)}</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                          <small style="color:var(--text-muted);">${escapeHtml(ag.nama_krt)} · ${escapeHtml(ag.pengolah_nama || ag.pml_nama)}</small>
+                          <button type="button" class="btn btn-sm" data-open-doc="${escapeHtml(ag.doc_id)}">Detail</button>
+                        </div>
+                      </div>`
+                    )
+                    .join('')}
+                </div>`
+          }
         </div>
       </div>
 

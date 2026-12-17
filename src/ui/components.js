@@ -18,7 +18,7 @@ export function statusBadgeHtml(status) {
   return `<span class="badge tone-${meta.tone}"><span class="pearl-dot pearl-${meta.tone}" aria-hidden="true"></span>${escapeHtml(meta.label)}</span>`;
 }
 
-export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = [], mitraList = [], anomalyCount = 0 }) {
+export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = [], mitraList = [], anomalyCount = 0, isBusy = false }) {
   const roleLabel =
     user?.kategori === 'MITRA'
       ? 'Mitra Pengolah'
@@ -68,6 +68,7 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
         <div class="user-box">
           <span style="font-size:0.82rem;font-weight:700;padding-left:6px;">${escapeHtml(user?.nama || '')}</span>
           <span class="role-chip">${escapeHtml(roleLabel)}</span>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="open-change-pin" title="Ubah PIN akses akun Anda">${iconSvg('key', 13)} Ubah PIN</button>
           <button type="button" class="btn btn-sm btn-ghost" data-action="logout">Keluar</button>
         </div>
       `;
@@ -88,6 +89,10 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
           </div>
         </div>
         <div class="topbar-controls">
+          <button type="button" class="btn btn-sm btn-ghost btn-sync ${isBusy ? 'is-spinning' : ''}" data-action="sync-data" title="Muat ulang data terbaru dari database" ${isBusy ? 'disabled' : ''}>
+            ${iconSvg('refresh', 14)}
+            <span>Segarkan</span>
+          </button>
           <span class="mode-pill ${mode === 'live' ? 'is-live' : ''}">
             <span class="mode-dot" aria-hidden="true"></span>
             ${mode === 'live' ? 'Terhubung Spreadsheet' : 'Mode Demo Lokal'}
@@ -132,12 +137,13 @@ export function renderHeader({ user, mode, triwulan, activeTab, pegawaiList = []
 export function renderFooter() {
   return `
     <footer class="app-footer no-print">
+      <div class="boba-stage" aria-hidden="true"></div>
       <div class="app-footer-inner">
         <div class="footer-brand">
           ${iconSvg('cup', 16)}
           <span><strong>BOBA 6171</strong> · ${escapeHtml(APP_CONFIG.appFullName)} · ${escapeHtml(APP_CONFIG.satkerNama)}</span>
         </div>
-        <span class="footer-credit">
+        <span class="footer-credit" title="Klik bola boba yang menggelinding di footer untuk memecahkannya!">
           ${iconSvg('sparkle', 13)}
           <span>by yovie.wibowo</span>
         </span>
@@ -391,6 +397,148 @@ export function renderPrintReceiptModal({ receipt }) {
               <p style="margin:0 0 48px;">Yang Menerima,</p>
               <p style="margin:0;font-weight:700;border-top:1px solid #94a3b8;display:inline-block;padding-top:4px;min-width:180px;">
                 ${escapeHtml(receipt.aksi === ACTIONS.TERIMA_ADMIN ? receipt.actorName : receipt.counterparty)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderChangePinModal({ user, mode, isBusy = false }) {
+  return `
+    <div class="modal-backdrop no-print" id="change-pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+      <div class="modal-card" style="max-width:440px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h2 id="pin-modal-title" style="margin:0;font-family:var(--font-display);font-size:1.1rem;display:inline-flex;align-items:center;gap:8px;">
+            ${iconSvg('key', 18)} Ubah PIN Akses
+          </h2>
+          <button type="button" class="btn btn-sm" data-action="close-change-pin">${iconSvg('close', 14)} Tutup</button>
+        </div>
+
+        <p style="margin:0 0 14px;font-size:0.84rem;color:var(--text-muted);">
+          Mengubah PIN untuk <strong>${escapeHtml(user?.nama || '')}</strong> (${escapeHtml(user?.username || '')}).
+          ${mode === 'demo' ? '<br/><em>Catatan: Pada Mode Demo perubahan PIN hanya disimulasikan; di Mode Live langsung tersimpan di Google Spreadsheet.</em>' : ''}
+        </p>
+
+        <form id="change-pin-form" class="field" style="gap:12px;">
+          <div class="field">
+            <label for="pin-old">PIN Lama</label>
+            <input id="pin-old" name="oldPin" type="password" required autocomplete="current-password" placeholder="Masukkan PIN saat ini" />
+          </div>
+          <div class="field">
+            <label for="pin-new">PIN Baru (4–16 karakter)</label>
+            <input id="pin-new" name="newPin" type="password" required minlength="4" maxlength="16" autocomplete="new-password" placeholder="Masukkan PIN baru" />
+          </div>
+          <div class="field">
+            <label for="pin-confirm">Ulangi PIN Baru</label>
+            <input id="pin-confirm" name="confirmPin" type="password" required minlength="4" maxlength="16" autocomplete="new-password" placeholder="Ketik ulang PIN baru" />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button type="button" class="btn btn-sm" data-action="close-change-pin">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm" ${isBusy ? 'disabled' : ''}>
+              ${isBusy ? 'Menyimpan...' : 'Simpan PIN Baru'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+export function renderNksControlCardModal({ cardData }) {
+  if (!cardData) return '';
+  const { group, docsByKey, printedAt } = cardData;
+  const activeItems = [...group.items]
+    .filter((r) => r.status_sampel === 'AKTIF')
+    .sort((a, b) => String(a.nus).padStart(3, '0').localeCompare(String(b.nus).padStart(3, '0')));
+  const pplSet = Array.from(new Set(activeItems.map((r) => r.ppl_nama).filter(Boolean)));
+  const docTypes = ['BL-1', 'BL-2', 'BL-3', 'LK', 'S'];
+
+  function shortCell(doc) {
+    if (!doc) return '<td class="nks-card-cell">-</td>';
+    const meta = STATUS_META[doc.status] || STATUS_META.BELUM_MASUK;
+    const tgl = doc.tgl_selesai_entri || doc.tgl_serah_pengolah || doc.tgl_terima_admin || '';
+    const datePart = tgl ? tgl.slice(5, 10) : '';
+    return `
+      <td class="nks-card-cell">
+        <strong>${escapeHtml(meta.short)}</strong>
+        ${datePart ? `<small class="mono">${escapeHtml(datePart)}</small>` : ''}
+      </td>
+    `;
+  }
+
+  return `
+    <div class="modal-backdrop" id="nks-card-modal" role="dialog" aria-modal="true" aria-labelledby="nks-card-title">
+      <div class="modal-card" style="max-width:860px;">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <strong style="display:inline-flex;align-items:center;gap:7px;">${iconSvg('doc', 16)} Pratinjau Kartu Kontrol Map NKS</strong>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="print-nks-card">${iconSvg('printer', 14)} Cetak / Simpan PDF</button>
+            <button type="button" class="btn btn-sm" data-action="close-nks-card">${iconSvg('close', 14)} Tutup</button>
+          </div>
+        </div>
+
+        <div class="receipt-paper">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:12px;">
+            <div>
+              <h2 id="nks-card-title" style="margin:0;font-size:1.08rem;">BADAN PUSAT STATISTIK KOTA PONTIANAK</h2>
+              <p style="margin:2px 0 0;font-size:0.84rem;">BOBA 6171 — Kartu Kendali Map Dokumen SPKRT 2027</p>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-weight:700;font-size:0.95rem;">TW ${escapeHtml(group.triwulan)} · NKS ${escapeHtml(group.nks)}</div>
+              <div class="mono" style="font-size:0.76rem;">Cetak: ${escapeHtml(printedAt)} WIB</div>
+            </div>
+          </div>
+
+          <div class="kv-grid" style="margin-bottom:12px;background:#f8fafc;border-color:#cbd5e1;padding:10px 12px;">
+            <span class="kv-label">Kecamatan / Kelurahan</span><span>${escapeHtml(group.nama_kec)} / ${escapeHtml(group.nama_desa)}</span>
+            <span class="kv-label">SLS</span><span><span class="mono">${escapeHtml(group.kode_sls)}</span> (${escapeHtml(group.nama_sls)})</span>
+            <span class="kv-label">PML (Organik)</span><span>${escapeHtml(group.pml_nama)}</span>
+            <span class="kv-label">PPL (Mitra Lapangan)</span><span>${escapeHtml(pplSet.join(', ') || '-')}</span>
+          </div>
+
+          <div class="table-wrap" style="border-color:#cbd5e1;">
+            <table class="nks-card-table">
+              <thead>
+                <tr>
+                  <th style="width:48px;">NUS</th>
+                  <th>Nama Kepala Rumah Tangga</th>
+                  <th style="width:82px;">Sampel</th>
+                  ${docTypes.map((dt) => `<th style="text-align:center;width:66px;">${dt}</th>`).join('')}
+                  <th style="width:85px;text-align:center;">Paraf Map</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${activeItems
+                  .map((r) => `
+                    <tr>
+                      <td class="mono"><strong>${escapeHtml(r.nus)}</strong></td>
+                      <td>
+                        <strong>${escapeHtml(r.nama_krt)}</strong>
+                        ${r.ppl_nama ? `<div style="font-size:0.7rem;color:#475569;">PPL: ${escapeHtml(r.ppl_nama)}</div>` : ''}
+                      </td>
+                      <td>${escapeHtml(r.jenis_sampel)}${r.nus_diganti ? ` (ex ${escapeHtml(r.nus_diganti)})` : ''}</td>
+                      ${docTypes.map((dt) => shortCell(docsByKey.get(`${r.id_ruta}__${dt}`))).join('')}
+                      <td></td>
+                    </tr>`)
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="receipt-sign-grid" style="margin-top:22px;">
+            <div>
+              <p style="margin:0 0 42px;">PML (Pengawas Lapangan),</p>
+              <p style="margin:0;font-weight:700;border-top:1px solid #94a3b8;display:inline-block;padding-top:4px;min-width:190px;">
+                ${escapeHtml(group.pml_nama)}
+              </p>
+            </div>
+            <div>
+              <p style="margin:0 0 42px;">Admin Pengolahan (IPDS),</p>
+              <p style="margin:0;font-weight:700;border-top:1px solid #94a3b8;display:inline-block;padding-top:4px;min-width:190px;">
+                ( ........................................ )
               </p>
             </div>
           </div>

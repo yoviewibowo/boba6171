@@ -1,10 +1,10 @@
-import { DOC_TYPES, DOC_STATUSES, STATUS_META, KECAMATAN_PONTIANAK, getDesaByKecamatan } from '../../constants.js';
-import { detectAnomalies } from '../../domain/analytics.js';
+import { DOC_TYPES, DOC_STATUSES, STATUS_META, KECAMATAN_PONTIANAK, getDesaByKecamatan, ROLES } from '../../constants.js';
+import { computeDocAging, detectAnomalies } from '../../domain/analytics.js';
 import { escapeHtml } from '../../utils/format.js';
 import { iconSvg } from '../icons.js';
 
 export function renderMatrixView(state) {
-  const { rutas, docs, triwulan, filters } = state;
+  const { user, rutas, docs, triwulan, filters } = state;
   const anomalies = detectAnomalies(rutas, docs, triwulan);
   const anomalyRutaSet = new Set([
     ...anomalies.lkSMismatch.map((a) => a.id_ruta),
@@ -30,12 +30,37 @@ export function renderMatrixView(state) {
     if (filters.kodeDesa && `${kecKode}-${desaKode}` !== filters.kodeDesa) return false;
     if (filters.pmlNama && r.pml_nama !== filters.pmlNama) return false;
     if (filters.onlyAnomalies && !anomalyRutaSet.has(r.id_ruta)) return false;
-    if (filters.docStatus) {
+    if (filters.onlyMyTasks && user?.nama) {
+      if (user.peran_boba === ROLES.PML) {
+        if (r.pml_nama !== user.nama) return false;
+      } else if (user.peran_boba === ROLES.PENGOLAH) {
+        const hasAssigned = DOC_TYPES.some((dt) => {
+          const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+          return d && d.pengolah_nama === user.nama;
+        });
+        if (!hasAssigned) return false;
+      } else {
+        const matchesAny =
+          r.pml_nama === user.nama ||
+          DOC_TYPES.some((dt) => {
+            const d = docsByKey.get(`${r.id_ruta}__${dt}`);
+            return d && (d.pengolah_nama === user.nama || d.admin_penerima_nama === user.nama);
+          });
+        if (!matchesAny) return false;
+      }
+    }
+    if (filters.docType && filters.docStatus) {
+      const d = docsByKey.get(`${r.id_ruta}__${filters.docType}`);
+      if (!d || d.status !== filters.docStatus) return false;
+    } else if (filters.docStatus) {
       const hasMatch = DOC_TYPES.some((dt) => {
         const d = docsByKey.get(`${r.id_ruta}__${dt}`);
         return d && d.status === filters.docStatus;
       });
       if (!hasMatch) return false;
+    } else if (filters.docType) {
+      const d = docsByKey.get(`${r.id_ruta}__${filters.docType}`);
+      if (!d) return false;
     }
     if (q) {
       const hay = `${r.nks} ${r.nus} ${r.nama_krt} ${r.pml_nama} ${r.nama_desa} ${r.nama_kec}`.toLowerCase();
@@ -113,7 +138,16 @@ export function renderMatrixView(state) {
             </select>
           </div>
           <div class="field">
-            <label for="f-status">Memiliki Status</label>
+            <label for="f-doctype">Jenis Dokumen</label>
+            <select id="f-doctype" data-filter="docType">
+              <option value="">Semua Dok (5)</option>
+              ${DOC_TYPES.map(
+                (dt) => `<option value="${dt}" ${filters.docType === dt ? 'selected' : ''}>${escapeHtml(dt)}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-status">Status Dokumen</label>
             <select id="f-status" data-filter="docStatus">
               <option value="">Semua Status</option>
               ${Object.values(DOC_STATUSES).map(
@@ -124,6 +158,10 @@ export function renderMatrixView(state) {
         </div>
         <div class="toolbar-toggles">
           <div class="toolbar-check-group">
+            <label class="check-label">
+              <input type="checkbox" data-filter-check="onlyMyTasks" ${filters.onlyMyTasks ? 'checked' : ''} />
+              Tugas Saya
+            </label>
             <label class="check-label">
               <input type="checkbox" data-filter-check="onlyAnomalies" ${filters.onlyAnomalies ? 'checked' : ''} />
               Hanya Anomali/Retur
@@ -153,8 +191,9 @@ export function renderMatrixView(state) {
                           <span>PML: <strong>${escapeHtml(g.pml_nama)}</strong></span>
                         </div>
                       </div>
-                      <div style="display:flex;align-items:center;gap:8px;">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <span class="badge tone-info mono">${activeCount} ruta aktif</span>
+                        <button type="button" class="btn btn-sm" data-print-nks="${escapeHtml(g.nks)}" data-print-tw="${g.triwulan}">${iconSvg('printer', 13)} Kartu Map NKS</button>
                         <button type="button" class="btn btn-sm" data-workbench-nks="${escapeHtml(g.nks)}" data-workbench-tw="${g.triwulan}">${iconSvg('workbench', 13)} Batch NKS Ini</button>
                       </div>
                     </div>
@@ -197,16 +236,18 @@ export function renderMatrixView(state) {
                                         const d = docsByKey.get(`${r.id_ruta}__${dt}`);
                                         const st = d?.status || DOC_STATUSES.BELUM_MASUK;
                                         const meta = STATUS_META[st] || STATUS_META.BELUM_MASUK;
+                                        const aging = computeDocAging(d, state.referenceDate);
                                         return `
                                           <button
                                             type="button"
-                                            class="doc-pill tone-${meta.tone}"
+                                            class="doc-pill tone-${meta.tone} ${aging ? 'is-aged' : ''}"
                                             data-open-doc="${escapeHtml(d?.doc_id || `${r.id_ruta}__${dt}`)}"
-                                            title="${escapeHtml(dt)}: ${escapeHtml(meta.label)}"
+                                            title="${escapeHtml(dt)}: ${escapeHtml(meta.label)}${aging ? ` (${escapeHtml(aging.label)})` : ''}"
                                           >
                                             <span class="doc-pill-top">
                                               <span class="pearl-dot pearl-${meta.tone}" aria-hidden="true"></span>
                                               <span class="doc-pill-code">${escapeHtml(dt)}</span>
+                                              ${aging ? `<span class="aging-chip">${escapeHtml(aging.shortLabel)}</span>` : ''}
                                             </span>
                                             <span class="doc-pill-state">${escapeHtml(meta.short)}</span>
                                           </button>`;

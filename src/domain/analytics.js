@@ -212,3 +212,104 @@ export function computeBreakdowns(rutas, docs, triwulanFilter = 'ALL') {
 
   return { byKecamatan, byPml, byPpl, byPengolah };
 }
+
+function parseWibTimestampMs(tsStr) {
+  const s = String(tsStr || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
+  if (!m) return NaN;
+  const [, y, mo, d, hh = '00', mm = '00', ss = '00'] = m;
+  // Convert WIB (+07:00) to UTC epoch ms cleanly
+  return Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(hh) - 7, Number(mm), Number(ss));
+}
+
+export const AGING_THRESHOLDS = {
+  ADMIN_DAYS: 3,
+  PENGOLAH_DAYS: 7,
+  RETUR_DAYS: 5
+};
+
+export function computeDocAging(doc, referenceDate = new Date()) {
+  if (!doc || doc.aktif === false) return null;
+  const refMs = referenceDate instanceof Date ? referenceDate.getTime() : new Date(referenceDate).getTime();
+  if (!Number.isFinite(refMs)) return null;
+
+  let sinceStr = '';
+  let threshold = 0;
+  let stageLabel = '';
+  let stage = '';
+
+  if (doc.status === DOC_STATUSES.DISERAHKAN_PENGOLAH && doc.tgl_serah_pengolah) {
+    sinceStr = doc.tgl_serah_pengolah;
+    threshold = AGING_THRESHOLDS.PENGOLAH_DAYS;
+    stage = 'PENGOLAH';
+    stageLabel = 'di pengolah';
+  } else if (doc.status === DOC_STATUSES.DITERIMA_ADMIN && doc.tgl_terima_admin) {
+    sinceStr = doc.tgl_terima_admin;
+    threshold = AGING_THRESHOLDS.ADMIN_DAYS;
+    stage = 'ADMIN';
+    stageLabel = 'di admin';
+  } else if (doc.status === DOC_STATUSES.PERLU_KONFIRMASI && (doc.updated_at || doc.tgl_terima_admin)) {
+    sinceStr = doc.updated_at || doc.tgl_terima_admin;
+    threshold = AGING_THRESHOLDS.RETUR_DAYS;
+    stage = 'RETUR';
+    stageLabel = 'retur PML';
+  } else {
+    return null;
+  }
+
+  const sinceMs = parseWibTimestampMs(sinceStr);
+  if (!Number.isFinite(sinceMs) || refMs < sinceMs) return null;
+
+  const days = Math.floor((refMs - sinceMs) / 86400000);
+  if (days < threshold) return null;
+
+  return {
+    isAged: true,
+    days,
+    threshold,
+    stage,
+    since: sinceStr,
+    shortLabel: `${days}h`,
+    label: `${days} hari ${stageLabel}`
+  };
+}
+
+export function computeAgingAlerts(rutas, docs, triwulanFilter = 'ALL', referenceDate = new Date()) {
+  const activeRutas = rutas.filter((r) => r.status_sampel === 'AKTIF' && matchesTriwulan(r, triwulanFilter));
+  const rutaMap = new Map(activeRutas.map((r) => [r.id_ruta, r]));
+  const items = [];
+  const byDocId = new Map();
+
+  for (const d of docs) {
+    if (!d.aktif) continue;
+    const ruta = rutaMap.get(d.id_ruta);
+    if (!ruta) continue;
+    const aging = computeDocAging(d, referenceDate);
+    if (!aging) continue;
+
+    byDocId.set(d.doc_id, aging);
+    items.push({
+      doc_id: d.doc_id,
+      id_ruta: d.id_ruta,
+      triwulan: ruta.triwulan,
+      nks: ruta.nks,
+      nus: ruta.nus,
+      nama_krt: ruta.nama_krt,
+      pml_nama: ruta.pml_nama,
+      pengolah_nama: d.pengolah_nama || '',
+      jenis_dok: d.jenis_dok,
+      status: d.status,
+      ...aging
+    });
+  }
+
+  items.sort((a, b) => b.days - a.days || a.id_ruta.localeCompare(b.id_ruta));
+  return {
+    items,
+    totalAged: items.length,
+    agedAdminCount: items.filter((x) => x.stage === 'ADMIN').length,
+    agedPengolahCount: items.filter((x) => x.stage === 'PENGOLAH').length,
+    agedReturCount: items.filter((x) => x.stage === 'RETUR').length,
+    byDocId
+  };
+}

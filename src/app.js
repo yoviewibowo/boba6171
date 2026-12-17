@@ -4,8 +4,17 @@ import { validateTransition } from './domain/state-machine.js';
 import { detectAnomalies } from './domain/analytics.js';
 import { createApiClient } from './services/api-client.js';
 import { exportLogsCsv, exportStatusCsv, generateMitraTemplateCsv, generateTemplateCsv, parseMitraCsv, parseRutaCsv } from './utils/csv.js';
-import { escapeHtml, padNus } from './utils/format.js';
-import { renderDocDrawer, renderFooter, renderHeader, renderLoginGate, renderPrintReceiptModal } from './ui/components.js';
+import { escapeHtml, formatWibTimestamp, padNus } from './utils/format.js';
+import {
+  renderChangePinModal,
+  renderDocDrawer,
+  renderFooter,
+  renderHeader,
+  renderLoginGate,
+  renderNksControlCardModal,
+  renderPrintReceiptModal
+} from './ui/components.js';
+import { initBobaFooterStage } from './ui/boba-stage.js';
 import { renderDashboardView } from './ui/views/dashboard-view.js';
 import { renderMatrixView } from './ui/views/matrix-view.js';
 import { renderWorkbenchView } from './ui/views/workbench-view.js';
@@ -73,11 +82,14 @@ const state = {
     kodeKec: '',
     kodeDesa: '',
     pmlNama: '',
+    docType: '',
     docStatus: '',
+    onlyMyTasks: false,
     onlyAnomalies: false,
     showReplaced: false
   },
   adminKecFilter: '',
+  referenceDate: null,
   workbench: {
     aksi: ACTIONS.TERIMA_ADMIN,
     nksKey: '',
@@ -94,13 +106,23 @@ const state = {
   activeDrawerDocId: null,
   lastReceipt: null,
   activeReceipt: null,
+  activeNksCard: null,
+  showChangePinModal: false,
   loginError: '',
   isBusy: false,
   booted: false
 };
 
 const appEl = document.getElementById('app');
+const footerHostEl = document.getElementById('boba-footer-host');
 const toastRegion = document.getElementById('toast-region');
+
+function mountPersistentFooter() {
+  if (!footerHostEl || footerHostEl.dataset.mounted === '1') return;
+  footerHostEl.innerHTML = renderFooter();
+  footerHostEl.dataset.mounted = '1';
+  initBobaFooterStage(footerHostEl);
+}
 
 function showToast(message, type = 'info') {
   if (!toastRegion) return;
@@ -210,6 +232,8 @@ function render() {
   }
 
   const receiptHtml = state.activeReceipt ? renderPrintReceiptModal({ receipt: state.activeReceipt }) : '';
+  const nksCardHtml = state.activeNksCard ? renderNksControlCardModal({ cardData: state.activeNksCard }) : '';
+  const changePinHtml = state.showChangePinModal ? renderChangePinModal({ user: state.user, mode: state.mode, isBusy: state.isBusy }) : '';
 
   appEl.innerHTML = `
     ${renderHeader({
@@ -219,14 +243,16 @@ function render() {
       activeTab: state.activeTab,
       pegawaiList: state.pegawai,
       mitraList: state.mitra,
-      anomalyCount
+      anomalyCount,
+      isBusy: state.isBusy
     })}
-    <main id="main-content" class="main-wrap ${state.activeReceipt ? 'no-print' : ''}">
+    <main id="main-content" class="main-wrap ${state.activeReceipt || state.activeNksCard ? 'no-print' : ''}">
       ${mainHtml}
     </main>
-    ${renderFooter()}
     ${drawerHtml}
     ${receiptHtml}
+    ${nksCardHtml}
+    ${changePinHtml}
   `;
 
   if (focusId) {
@@ -418,6 +444,49 @@ appEl.addEventListener('click', async (e) => {
     return;
   }
 
+  const printNksBtn = e.target.closest('[data-print-nks]');
+  if (printNksBtn) {
+    const nks = printNksBtn.dataset.printNks;
+    const tw = Number(printNksBtn.dataset.printTw);
+    const items = state.rutas.filter((r) => Number(r.triwulan) === tw && r.nks === nks);
+    const first = items[0];
+    if (first) {
+      const docsByKey = new Map();
+      for (const d of state.docs) {
+        docsByKey.set(`${d.id_ruta}__${d.jenis_dok}`, d);
+      }
+      state.activeNksCard = {
+        group: {
+          triwulan: tw,
+          nks,
+          nama_kec: first.nama_kec,
+          nama_desa: first.nama_desa,
+          kode_sls: first.kode_sls,
+          nama_sls: first.nama_sls,
+          pml_nama: first.pml_nama,
+          items
+        },
+        docsByKey,
+        printedAt: formatWibTimestamp()
+      };
+      render();
+    }
+    return;
+  }
+
+  const resetPinBtn = e.target.closest('[data-reset-pin]');
+  if (resetPinBtn) {
+    const id_target = resetPinBtn.dataset.resetPin;
+    const nama = resetPinBtn.dataset.resetNama || id_target;
+    try {
+      await getClient().resetPin({ token: state.token, id_target });
+      showToast(`PIN "${nama}" berhasil direset ke PIN awal 617100.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const toggleMitraBtn = e.target.closest('[data-toggle-mitra]');
   if (toggleMitraBtn) {
     const id_mitra = toggleMitraBtn.dataset.toggleMitra;
@@ -459,6 +528,32 @@ appEl.addEventListener('click', async (e) => {
     render();
   } else if (act === 'print-receipt') {
     window.print();
+  } else if (act === 'close-nks-card') {
+    state.activeNksCard = null;
+    render();
+  } else if (act === 'print-nks-card') {
+    window.print();
+  } else if (act === 'open-change-pin') {
+    state.showChangePinModal = true;
+    render();
+  } else if (act === 'close-change-pin') {
+    state.showChangePinModal = false;
+    render();
+  } else if (act === 'sync-data') {
+    state.isBusy = true;
+    render();
+    try {
+      await loadData();
+      showToast(
+        state.mode === 'live' ? 'Data berhasil disinkronkan dari Google Spreadsheet.' : 'Data demo dimuat ulang.',
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message || 'Gagal menyinkronkan data.', 'error');
+    } finally {
+      state.isBusy = false;
+      render();
+    }
   } else if (act === 'export-status-csv') {
     const activeOnly = state.rutas.filter((r) => state.triwulan === 'ALL' || Number(r.triwulan) === Number(state.triwulan));
     const csv = exportStatusCsv(activeOnly, state.docs);
@@ -744,6 +839,30 @@ appEl.addEventListener('submit', async (e) => {
     return;
   }
 
+  if (e.target.id === 'change-pin-form') {
+    const fd = new FormData(e.target);
+    const oldPin = String(fd.get('oldPin') || '').trim();
+    const newPin = String(fd.get('newPin') || '').trim();
+    const confirmPin = String(fd.get('confirmPin') || '').trim();
+    if (newPin !== confirmPin) {
+      showToast('Konfirmasi PIN baru tidak cocok.', 'error');
+      return;
+    }
+    state.isBusy = true;
+    render();
+    try {
+      await getClient().changePin({ token: state.token, oldPin, newPin });
+      state.showChangePinModal = false;
+      showToast('PIN berhasil diperbarui.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal mengubah PIN.', 'error');
+    } finally {
+      state.isBusy = false;
+      render();
+    }
+    return;
+  }
+
   if (e.target.id === 'add-mitra-form') {
     const fd = new FormData(e.target);
     const peran_boba = String(fd.get('peran_boba') || 'PENGOLAH');
@@ -808,7 +927,13 @@ appEl.addEventListener('submit', async (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (state.activeReceipt) {
+    if (state.showChangePinModal) {
+      state.showChangePinModal = false;
+      render();
+    } else if (state.activeNksCard) {
+      state.activeNksCard = null;
+      render();
+    } else if (state.activeReceipt) {
       state.activeReceipt = null;
       render();
     } else if (state.activeDrawerDocId) {
@@ -818,6 +943,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+mountPersistentFooter();
 loadData().catch((err) => {
   showToast(err.message || 'Gagal memuat BOBA 6171.', 'error');
   render();

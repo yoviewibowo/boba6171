@@ -15,7 +15,8 @@ body {
 .toast-region,
 .backdrop,
 .workbench-bar,
-body:has(#receipt-modal) .main-wrap {
+body:has(#receipt-modal) .main-wrap,
+body:has(#nks-card-modal) .main-wrap {
   display: none !important;
 }
 

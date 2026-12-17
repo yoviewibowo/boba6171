@@ -230,6 +230,8 @@ function doPost(e) {
       if (action === 'updatePegawai') return handleUpdatePegawai(user, body);
       if (action === 'upsertMitra') return handleUpsertMitra(user, body);
       if (action === 'upsertMitraBulk') return handleUpsertMitraBulk(user, body);
+      if (action === 'changePin') return handleChangePin(user, body);
+      if (action === 'resetPin') return handleResetPin(user, body);
       return jsonOut({ ok: false, error: 'Action tidak dikenal: ' + action });
     } finally {
       lock.releaseLock();
@@ -948,4 +950,74 @@ function handleUpsertMitraBulk(user, body) {
     sh.getRange(startRow, 9, newRows.length, 1).setNumberFormat('0');
   }
   return jsonOut({ ok: true, inserted: newRows.length });
+}
+
+function handleChangePin(user, body) {
+  const oldPin = String(body.oldPin || '').trim();
+  const newPin = String(body.newPin || '').trim();
+  if (!oldPin || newPin.length < 4 || newPin.length > 16) {
+    return jsonOut({ ok: false, error: 'PIN lama wajib diisi dan PIN baru harus 4–16 karakter.' });
+  }
+
+  const ss = getDbSpreadsheet();
+  if (user.kategori === 'MITRA') {
+    const list = readObjects(BOBA_CONFIG.SHEETS.MITRA);
+    const found = list.find((m) => String(m.id_mitra || '').trim() === user.id_pegawai);
+    if (!found) return jsonOut({ ok: false, error: 'Akun mitra tidak ditemukan.' });
+    if (String(found.pin_akses || '').trim() !== oldPin) {
+      return jsonOut({ ok: false, error: 'PIN lama tidak sesuai.' });
+    }
+    const sh = ss.getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
+    const colPin = HEADERS.Master_Mitra.indexOf('pin_akses') + 1;
+    const cell = sh.getRange(found._rowIndex, colPin);
+    cell.setNumberFormat('@');
+    cell.setValue(newPin);
+    return jsonOut({ ok: true });
+  }
+
+  const list = readObjects(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const found = list.find((p) => String(p.id_pegawai || '').trim() === user.id_pegawai);
+  if (!found) return jsonOut({ ok: false, error: 'Akun pegawai tidak ditemukan.' });
+  if (String(found.pin_akses || '').trim() !== oldPin) {
+    return jsonOut({ ok: false, error: 'PIN lama tidak sesuai.' });
+  }
+  const sh = ss.getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const colPin = HEADERS.Master_Pegawai.indexOf('pin_akses') + 1;
+  const cell = sh.getRange(found._rowIndex, colPin);
+  cell.setNumberFormat('@');
+  cell.setValue(newPin);
+  return jsonOut({ ok: true });
+}
+
+function handleResetPin(user, body) {
+  if (user.peran_boba !== 'ADMIN_IPDS') {
+    return jsonOut({ ok: false, error: 'Hanya Admin IPDS yang dapat mereset PIN pengguna.' });
+  }
+  const targetId = String(body.id_target || '').trim();
+  if (!targetId) return jsonOut({ ok: false, error: 'ID target pengguna wajib diisi.' });
+
+  const ss = getDbSpreadsheet();
+  const pegList = readObjects(BOBA_CONFIG.SHEETS.PEGAWAI);
+  const foundPeg = pegList.find((p) => String(p.id_pegawai || '').trim() === targetId);
+  if (foundPeg) {
+    const sh = ss.getSheetByName(BOBA_CONFIG.SHEETS.PEGAWAI);
+    const colPin = HEADERS.Master_Pegawai.indexOf('pin_akses') + 1;
+    const cell = sh.getRange(foundPeg._rowIndex, colPin);
+    cell.setNumberFormat('@');
+    cell.setValue(BOBA_CONFIG.DEFAULT_PIN);
+    return jsonOut({ ok: true });
+  }
+
+  const mitraList = readObjects(BOBA_CONFIG.SHEETS.MITRA);
+  const foundMitra = mitraList.find((m) => String(m.id_mitra || '').trim() === targetId);
+  if (foundMitra) {
+    const sh = ss.getSheetByName(BOBA_CONFIG.SHEETS.MITRA);
+    const colPin = HEADERS.Master_Mitra.indexOf('pin_akses') + 1;
+    const cell = sh.getRange(foundMitra._rowIndex, colPin);
+    cell.setNumberFormat('@');
+    cell.setValue(BOBA_CONFIG.DEFAULT_PIN);
+    return jsonOut({ ok: true });
+  }
+
+  return jsonOut({ ok: false, error: 'Pengguna tidak ditemukan.' });
 }

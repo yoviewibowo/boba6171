@@ -22,11 +22,14 @@ export function renderAdminView(state) {
           </h2>
           <p class="section-sub">Kelola daftar pegawai BPS Kota Pontianak, master kecamatan/kelurahan (<span class="mono">batas_desa</span>), impor DSRTU/DSRTP, dan koneksi Apps Script.</p>
         </div>
-        ${
-          mode === 'demo'
-            ? `<button type="button" class="btn btn-danger" data-action="reset-demo">Reset Data Demo</button>`
-            : ''
-        }
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn" data-action="open-change-pin">${iconSvg('key', 15)} Ubah PIN Saya</button>
+          ${
+            mode === 'demo'
+              ? `<button type="button" class="btn btn-danger" data-action="reset-demo">Reset Data Demo</button>`
+              : ''
+          }
+        </div>
       </div>
 
       <div class="grid-2">
@@ -260,9 +263,12 @@ export function renderAdminView(state) {
                               ${
                                 isAdmin
                                   ? `<td>
-                                      <button type="button" class="btn btn-sm" data-toggle-mitra="${escapeHtml(m.id_mitra)}">
-                                        ${m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                                      </button>
+                                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-sm" data-toggle-mitra="${escapeHtml(m.id_mitra)}">
+                                          ${m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                                        </button>
+                                        <button type="button" class="btn btn-sm" data-reset-pin="${escapeHtml(m.id_mitra)}" data-reset-nama="${escapeHtml(m.nama)}" title="Reset PIN ke 617100">Reset PIN</button>
+                                      </div>
                                     </td>`
                                   : ''
                               }
@@ -348,6 +354,7 @@ export function renderAdminView(state) {
                 <th>Username</th>
                 <th>Tim</th>
                 <th>Peran BOBA 6171</th>
+                ${isAdmin ? '<th>PIN</th>' : ''}
               </tr>
             </thead>
             <tbody>
@@ -371,6 +378,11 @@ export function renderAdminView(state) {
                           : `<span class="badge tone-info">${escapeHtml(ROLE_META[p.peran_boba]?.short || p.peran_boba)}</span>`
                       }
                     </td>
+                    ${
+                      isAdmin
+                        ? `<td><button type="button" class="btn btn-sm" data-reset-pin="${escapeHtml(p.id_pegawai)}" data-reset-nama="${escapeHtml(p.nama)}" title="Reset PIN ke 617100">Reset PIN</button></td>`
+                        : ''
+                    }
                   </tr>`
                 )
                 .join('')}

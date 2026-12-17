@@ -285,6 +285,18 @@ export class DemoStore {
       serverTime: formatWibTimestamp()
     };
   }
+
+  async changePin({ oldPin, newPin }) {
+    if (!oldPin || String(newPin || '').trim().length < 4) {
+      throw new Error('PIN lama wajib diisi dan PIN baru minimal 4 karakter.');
+    }
+    return { ok: true };
+  }
+
+  async resetPin({ id_target }) {
+    if (!id_target) throw new Error('Target akun tidak ditemukan.');
+    return { ok: true };
+  }
 }
 
 export class GasApiClient {
@@ -368,6 +380,14 @@ export class GasApiClient {
 
   upsertMitraBulk({ token, rows }) {
     return this._post('upsertMitraBulk', { token, rows });
+  }
+
+  changePin({ token, oldPin, newPin }) {
+    return this._post('changePin', { token, oldPin, newPin });
+  }
+
+  resetPin({ token, id_target }) {
+    return this._post('resetPin', { token, id_target });
   }
 
   logout({ token }) {
