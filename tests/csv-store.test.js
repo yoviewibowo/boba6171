@@ -58,3 +58,102 @@ test('Task3: exportStatusCsv & exportLogsCsv escape commas and neutralize Excel 
   const tpl = generateTemplateCsv();
   assert.ok(tpl.includes('triwulan,kode_kec,nama_kec'));
 });
+
+import { DemoStore, GasApiClient, createApiClient } from '../src/services/api-client.js';
+
+test('Task4: DemoStore persists mutations in localStorage and resetDemo restores baseline', async () => {
+  localStorage.removeItem('boba6171_demo_db_v1');
+  const store1 = new DemoStore();
+  const boot1 = await store1.bootstrap('ALL');
+  assert.equal(boot1.pegawai.length, 37);
+
+  const actor = boot1.pegawai.find((p) => p.peran_boba === 'ADMIN_IPDS');
+  const res = await store1.batchAction({
+    actor,
+    aksi: 'TERIMA_ADMIN',
+    triwulan: 4,
+    items: [{ id_ruta: 'TW4-45011-001', jenis_dok: 'BL-1' }],
+    pihak_terkait_nama: 'Ati Agustiana, SST',
+    catatan: 'Batch uji'
+  });
+  assert.equal(res.ok, true);
+
+  const store2 = new DemoStore();
+  const boot2 = await store2.bootstrap('ALL');
+  const updated = boot2.docs.find((d) => d.id_ruta === 'TW4-45011-001' && d.jenis_dok === 'BL-1');
+  assert.equal(updated.status, 'DITERIMA_ADMIN');
+
+  const resetBoot = await store2.resetDemo();
+  const restored = resetBoot.docs.find((d) => d.id_ruta === 'TW4-45011-001' && d.jenis_dok === 'BL-1');
+  assert.equal(restored.status, 'BELUM_MASUK');
+});
+
+test('Task4: DemoStore upsertRutaBulk adds new rows and supports replace_id_ruta', async () => {
+  const store = new DemoStore();
+  await store.resetDemo();
+  const addRes = await store.upsertRutaBulk({
+    rows: [{
+      id_ruta: 'TW4-45099-001',
+      triwulan: 4,
+      kode_kec: '060',
+      nama_kec: 'Pontianak Tenggara',
+      kode_desa: '001',
+      nama_desa: 'Bansir Darat',
+      kode_sls: '00100',
+      nama_sls: 'RT 001',
+      nks: '45099',
+      nus: '001',
+      nama_krt: 'Pak Rahman',
+      pml_nama: 'Ati Agustiana, SST'
+    }]
+  });
+  assert.equal(addRes.ok, true);
+  assert.equal(addRes.docs.filter((d) => d.id_ruta === 'TW4-45099-001' && d.aktif).length, 5);
+});
+
+test('Task4: GasApiClient uses POST text/plain, handles HTML errors (Review Focus #1), and triggers onUnauthorized (Review Focus #5)', async () => {
+  let lastFetchOpts = null;
+  const htmlFetch = async (_url, opts) => {
+    lastFetchOpts = opts;
+    return {
+      ok: true,
+      status: 200,
+      text: async () => '<!DOCTYPE html><html><body>Google Sign In</body></html>'
+    };
+  };
+
+  const clientHtml = new GasApiClient('https://script.google.com/macros/s/demo/exec', { fetchFn: htmlFetch });
+  let errHtml = null;
+  try {
+    await clientHtml.ping();
+  } catch (e) {
+    errHtml = e;
+  }
+  assert.ok(errHtml, 'HTML response must throw an error');
+  assert.ok(errHtml.message.toLowerCase().includes('apps script') || errHtml.message.toLowerCase().includes('json'));
+  assert.equal(lastFetchOpts.method, 'POST');
+  assert.equal(lastFetchOpts.headers['Content-Type'], 'text/plain;charset=utf-8');
+
+  let unauthorizedCalled = false;
+  const unauthFetch = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: false, code: 'UNAUTHORIZED', error: 'Sesi telah habis' })
+  });
+
+  const clientUnauth = createApiClient({
+    mode: 'live',
+    gasUrl: 'https://script.google.com/macros/s/demo/exec',
+    fetchFn: unauthFetch,
+    onUnauthorized: () => { unauthorizedCalled = true; }
+  });
+
+  let errUnauth = null;
+  try {
+    await clientUnauth.bootstrap({ token: 'expired-tok', triwulan: 1 });
+  } catch (e) {
+    errUnauth = e;
+  }
+  assert.equal(unauthorizedCalled, true, 'onUnauthorized must fire on UNAUTHORIZED response');
+  assert.ok(errUnauth);
+});
