@@ -5,6 +5,6 @@ export const APP_CONFIG = {
   satkerNama: 'BPS Kota Pontianak',
   surveyName: 'SPKRT 2027',
   version: '1.0.0',
-  defaultMode: 'demo', // 'demo' | 'live'
-  defaultGasUrl: ''
+  defaultMode: 'live', // 'demo' | 'live'
+  defaultGasUrl: 'https://script.google.com/macros/s/AKfycbzOdomJNtoMfOy94dCdR0Slf1JBVGQfw3CD-1luPprPtaWkFMZTZhIayt6s5cH89EkZpg/exec'
 };
