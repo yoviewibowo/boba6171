@@ -1,12 +1,10 @@
 // Interactive bouncy rolling boba pearls animation on the footer stage
 
-const BOBA_FLAVORS = [
-  { name: 'tapioca', bg: 'radial-gradient(circle at 32% 28%, #704b37 0%, #3a2114 48%, #1e1008 100%)', splash: '#3a2114' },
-  { name: 'caramel', bg: 'radial-gradient(circle at 32% 28%, #e8a75c 0%, #9c5221 55%, #5c2a0a 100%)', splash: '#9c5221' },
-  { name: 'matcha', bg: 'radial-gradient(circle at 32% 28%, #72be8f 0%, #287046 58%, #164429 100%)', splash: '#287046' },
-  { name: 'taro', bg: 'radial-gradient(circle at 32% 28%, #b39be8 0%, #6849a8 58%, #3c256b 100%)', splash: '#6849a8' },
-  { name: 'honey', bg: 'radial-gradient(circle at 32% 28%, #fbe09c 0%, #d48b35 58%, #8f5310 100%)', splash: '#d48b35' }
-];
+const BROWN_BLACK_PEARL = {
+  name: 'tapioca',
+  bg: 'radial-gradient(circle at 32% 28%, #5b3b29 0%, #2b180e 52%, #130905 100%)',
+  splash: '#2b180e'
+};
 
 export function initBobaFooterStage(hostEl) {
   if (!hostEl) return;
@@ -22,19 +20,19 @@ export function initBobaFooterStage(hostEl) {
   const count = 8;
 
   function createPearl(index, dropFromTop = false) {
-    const flavor = BOBA_FLAVORS[index % BOBA_FLAVORS.length];
-    const size = 15 + ((index * 3) % 7); // 15..21px
+    const flavor = BROWN_BLACK_PEARL;
+    const size = 24 + ((index * 3) % 8); // 24..31px
     const width = stage.clientWidth || window.innerWidth || 960;
     const x = dropFromTop
-      ? Math.max(24, Math.random() * (width - 48))
-      : 30 + ((width - 80) / Math.max(1, count - 1)) * index;
+      ? Math.max(24, Math.random() * (width - 60))
+      : 30 + ((width - 90) / Math.max(1, count - 1)) * index;
     const floorY = 6 + (index % 2) * 2;
     const dir = index % 2 === 0 ? 1 : -1;
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'boba-pearl';
-    btn.setAttribute('aria-label', `Pecahkan bola boba ${flavor.name}`);
+    btn.setAttribute('aria-label', 'Pecahkan bola boba');
     btn.title = 'Klik boba untuk memecahkan!';
     btn.style.width = `${size}px`;
     btn.style.height = `${size}px`;
@@ -84,9 +82,9 @@ export function initBobaFooterStage(hostEl) {
 
     const popTag = document.createElement('span');
     popTag.className = 'boba-pop-label';
-    popTag.textContent = 'pop!';
+    popTag.textContent = 'boba';
     popTag.style.left = `${cx}px`;
-    popTag.style.bottom = `${cy + 6}px`;
+    popTag.style.bottom = `${cy + 8}px`;
     stage.appendChild(popTag);
     setTimeout(() => popTag.remove(), 550);
   }
@@ -101,8 +99,7 @@ export function initBobaFooterStage(hostEl) {
       const idx = pearls.indexOf(pearl);
       pearl.el.remove();
       if (idx !== -1) {
-        const nextFlavorIdx = Math.floor(Math.random() * BOBA_FLAVORS.length);
-        pearls[idx] = createPearl(nextFlavorIdx, true);
+        pearls[idx] = createPearl(idx, true);
       }
     }, 1150);
   }

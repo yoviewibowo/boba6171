@@ -1471,7 +1471,7 @@ tr.is-replaced {
   overflow: hidden;
   border-top: 1px solid var(--border);
   background: linear-gradient(180deg, rgba(255, 250, 243, 0.92) 0%, #f6ead9 100%);
-  padding: 18px 22px 34px;
+  padding: 18px 22px 44px;
   margin-top: auto;
 }
 
@@ -1535,8 +1535,8 @@ tr.is-replaced {
 
 .boba-splash {
   position: absolute;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   pointer-events: none;
   animation: bobaSplash 0.46s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
@@ -1556,9 +1556,9 @@ tr.is-replaced {
 .boba-pop-label {
   position: absolute;
   font-family: var(--font-display);
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  color: var(--boba-caramel-dark);
+  color: #2b180e;
   pointer-events: none;
   transform: translate(-50%, 0);
   animation: bobaPopLabel 0.52s ease-out forwards;
